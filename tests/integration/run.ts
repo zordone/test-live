@@ -1,33 +1,45 @@
-// `yarn test:integration`: starts a fresh engine with three channels at once and checks them over HTTP.
-//   A  Default settings, DVR on (30 min)              → verify (the ported poc/scripts/verify.ts)
-//   B  2 s segments, 25 fps, 720p + 360p, DVR off      → verify, at the same time as A
-//   C  Default settings, DVR on (30 min)              → headless Chrome: hls.js, Shaka (DASH + HLS), dash.js 4/5
-// Then render times are compared with docs/spikes.md §3. Needs FFmpeg (vendor/), Chrome, and internet for the
-// player libraries (jsDelivr) until M2 bundles them.
+// `yarn test:integration`: a fresh engine with three channels on the real stream server (dual stack, HTTP + HTTPS on
+// 7357 / 7358 or the next free ports, a temporary CA that is never installed anywhere: this process and the test
+// Chrome trust it explicitly).
+//   server  both schemes on IPv4/IPv6, .local and the LAN address; /ca; control API closed to the network; test page
+//   A  Default settings, DVR on (30 min)              → verify over HTTP (the POC's verify, ported)
+//   B  2 s segments, 25 fps, 720p + 360p, DVR off      → verify over HTTPS, at the same time as A
+//   C  Default settings, DVR on (30 min)              → headless Chrome over HTTPS: hls.js, Shaka (DASH + HLS),
+//                                                       dash.js 4/5, from the app's test page (no internet)
+// Then render times are compared with docs/spikes.md §3. Needs FFmpeg and mkcert (vendor/) and Chrome.
 //
-//   yarn test:integration                     everything (~8 min)
-//   yarn test:integration --only verify       only the verify checks (A and B)
-//   yarn test:integration --only browser      only the browser checks; ONLY=basic|join filters scenarios
+//   yarn test:integration                       everything (~10 min)
+//   yarn test:integration --only verify         only the server and verify checks (A and B)
+//   yarn test:integration --only browser        only the browser checks; ONLY=basic|outage filters scenarios
+//   yarn test:integration --browser-scheme http the browser checks over plain HTTP
+import { X509Certificate, createHash } from 'node:crypto';
 import fs from 'node:fs';
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 import { parseArgs } from 'node:util';
-import { resolveFfmpegPaths } from '../../src/engine/binaries.ts';
+import { resolveFfmpegPaths, resolveMkcertPath } from '../../src/engine/binaries.ts';
+import { CertManager } from '../../src/engine/certs.ts';
 import { Engine } from '../../src/engine/engine.ts';
-import { createHandler, statsSummary } from '../../src/engine/http.ts';
+import { statsSummary } from '../../src/engine/http.ts';
+import { devPlayerAssets } from '../../src/engine/player-assets.ts';
+import { StreamServer } from '../../src/engine/server.ts';
 import { defaultPreset, type ChannelPreset } from '../../src/shared/channel-preset.ts';
 import { browserCheck } from './browser-check.ts';
 import { Report } from './lib.ts';
+import { serverCheck } from './server-check.ts';
 import { verifyChannel } from './verify.ts';
 
-const { values } = parseArgs({ options: { only: { type: 'string' } } });
+const { values } = parseArgs({
+  options: { only: { type: 'string' }, 'browser-scheme': { type: 'string', default: 'https' } },
+});
 const runVerify = !values.only || values.only === 'verify';
 const runBrowser = !values.only || values.only === 'browser';
+const browserScheme = values['browser-scheme'] === 'http' ? 'http' : 'https';
 
 const root = path.join(import.meta.dirname, '..', '..');
-const bin = resolveFfmpegPaths(path.join(root, 'vendor'));
-const playerPage = fs.readFileSync(path.join(import.meta.dirname, 'player.html'));
+const vendor = path.join(root, 'vendor');
+const bin = resolveFfmpegPaths(vendor);
 
 const a: ChannelPreset = { ...defaultPreset('it-a', 'A · default, DVR'), dvr: { enabled: true, windowMinutes: 30 } };
 const b: ChannelPreset = {
@@ -39,18 +51,27 @@ const b: ChannelPreset = {
 };
 const c: ChannelPreset = { ...defaultPreset('it-c', 'C · browser'), dvr: { enabled: true, windowMinutes: 30 } };
 
+const tlsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-it-tls-'));
+const certs = new CertManager({ mkcert: resolveMkcertPath(vendor), dir: tlsDir });
 const engine = await Engine.create({ ffmpeg: bin.ffmpeg, log: (m) => console.log(`[engine] ${m}`) });
-const server = http.createServer(
-  createHandler(engine, (_req, res, url) => {
-    if (url.pathname !== '/player.html') return false;
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(playerPage);
-    return true;
-  }),
+const server = await StreamServer.start({
+  engine,
+  certs,
+  player: devPlayerAssets(root),
+  log: (m) => console.log(`[server] ${m}`),
+});
+const caPem = certs.caPem()!;
+// This process trusts the temporary CA (fetch over HTTPS); nothing else does.
+tls.setDefaultCACertificates([...tls.getCACertificates('default'), caPem.toString()]);
+/** For Chrome's --ignore-certificate-errors-spki-list: the server certificate's and the CA's public keys. */
+const spki = [fs.readFileSync(path.join(tlsDir, 'server-cert.pem')), caPem].map((pem) =>
+  createHash('sha256')
+    .update(new X509Certificate(pem).publicKey.export({ type: 'spki', format: 'der' }))
+    .digest('base64'),
 );
-await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-console.log(`engine on ${base}`);
+const httpBase = `http://127.0.0.1:${server.ports.http}`;
+const httpsBase = `https://localhost:${server.ports.https}`;
+console.log(`server on ${httpBase} and ${httpsBase}`);
 
 const reports: Report[] = [];
 const t0 = Date.now();
@@ -59,14 +80,21 @@ try {
   await Promise.all([a, b, c].map((p) => engine.startChannel(p)));
   console.log(`3 channels started in ${(performance.now() - t).toFixed(0)} ms`);
 
+  const sr = new Report('server');
+  reports.push(sr);
+  await serverCheck(server, caPem, c.id, sr).catch((e: unknown) =>
+    sr.line('FAIL', `aborted: ${(e as Error).stack ?? String(e)}`),
+  );
+
   const jobs: Promise<void>[] = [];
   if (runVerify) {
-    for (const [p, label] of [
-      [a, 'A'],
-      [b, 'B'],
+    for (const [p, label, base] of [
+      [a, 'A', httpBase],
+      [b, 'B', httpsBase],
     ] as const) {
       const r = new Report(label);
       reports.push(r);
+      r.info(`over ${base}`);
       jobs.push(
         verifyChannel(base, p.id, bin, r).catch((e: unknown) =>
           r.line('FAIL', `aborted: ${(e as Error).stack ?? String(e)}`),
@@ -74,16 +102,30 @@ try {
       );
     }
   }
+  let browserReport: Report | null = null;
   if (runBrowser) {
     const r = new Report('browser');
+    browserReport = r;
     reports.push(r);
+    const base = browserScheme === 'https' ? httpsBase : httpBase;
+    const lan = server.network.addresses[0];
+    const lanBase =
+      lan && `${browserScheme}://${lan}:${browserScheme === 'https' ? server.ports.https : server.ports.http}`;
+    r.info(`over ${base}`);
     jobs.push(
-      browserCheck(base, c.id, r, process.env.ONLY).catch((e: unknown) =>
+      browserCheck(base, c.id, r, { only: process.env.ONLY, spki, lanBase }).catch((e: unknown) =>
         r.line('FAIL', `aborted: ${(e as Error).stack ?? String(e)}`),
       ),
     );
   }
   await Promise.all(jobs);
+  // The POC bug: UTCTiming always said http://, blocked as mixed content on HTTPS pages, so dash.js silently used the
+  // device clock. dash.js must now fetch /time over HTTPS (Shaka never fetches it with a SegmentTimeline MPD).
+  if (browserReport && browserScheme === 'https' && (!process.env.PLAYERS || process.env.PLAYERS.includes('dash.js')))
+    browserReport.ok(
+      server.requests.time.https > 0,
+      `dash.js synced its clock over HTTPS: ${server.requests.time.https} /time requests on HTTPS, ${server.requests.time.http} on HTTP`,
+    );
 
   // ---------- render times vs docs/spikes.md §3
   // The spike timed one render at a time (wall: 1080p 159 / 720p 98 / 360p 68 ms per 6 s segment at 30 fps) and
@@ -120,8 +162,9 @@ try {
     `cache: ${stats.cache.entries} entries, ${(stats.cache.bytes / 1048576).toFixed(1)} MB; RSS ${(process.memoryUsage().rss / 1048576).toFixed(0)} MB`,
   );
 } finally {
-  server.close();
+  await server.close();
   engine.close();
+  fs.rmSync(tlsDir, { recursive: true, force: true });
 }
 
 console.log(`\n==== Summary (${((Date.now() - t0) / 60000).toFixed(1)} min)`);

@@ -138,6 +138,38 @@ describe('engine HTTP handler', () => {
     expect(after.liveEdge).toBe(before.liveEdge + 3);
   });
 
+  it('answers the control API with 403 unless the request comes from this Mac', async () => {
+    const handler = createHandler(engine);
+    const call = (remoteAddress: string, url: string, method = 'GET') =>
+      new Promise<number>((resolve) => {
+        const req = { url, method, headers: {}, socket: { remoteAddress } } as unknown as http.IncomingMessage;
+        let status = 0;
+        const res = {
+          headersSent: false,
+          writeHead: (s: number) => (status = s),
+          end: () => resolve(status),
+        } as unknown as http.ServerResponse;
+        handler(req, res);
+      });
+    for (const remote of ['192.168.1.20', '::ffff:10.0.0.3', 'fe80::1']) {
+      expect(await call(remote, '/api/channels')).toBe(403);
+      expect(await call(remote, '/api/ch/one/program-change', 'POST')).toBe(403);
+      expect(await call(remote, '/time')).toBe(200);
+    }
+    for (const remote of ['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+      expect(await call(remote, '/api/channels')).toBe(200);
+  });
+
+  it('lists the running channels publicly and counts /time requests per scheme', async () => {
+    expect(JSON.parse((await get('/channels.json')).body.toString())).toEqual([
+      { id: 'one', name: 'one', status: 'live' },
+      { id: 'two', name: 'two', status: expect.any(String) as string },
+    ]);
+    await get('/time');
+    const stats = JSON.parse((await get('/api/stats')).body.toString()) as { requests: { time: { http: number } } };
+    expect(stats.requests.time.http).toBeGreaterThanOrEqual(1);
+  });
+
   it('normalises IPv4-mapped client addresses', () => {
     expect(clientIp({ socket: { remoteAddress: '::ffff:192.168.1.5' } } as http.IncomingMessage)).toBe('192.168.1.5');
     expect(clientIp({ socket: { remoteAddress: 'fe80::1' } } as http.IncomingMessage)).toBe('fe80::1');

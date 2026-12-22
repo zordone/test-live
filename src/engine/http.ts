@@ -1,10 +1,11 @@
-// The engine's HTTP request handler: stream routes (HLS, DASH, segments), /time, and the control API.
-// Listeners are someone else's job (`yarn engine` in M1; the app's dual-stack HTTP/HTTPS servers from M2).
+// The engine's HTTP request handler: stream routes (HLS, DASH, segments), /time, /channels.json and the control API
+// (this Mac only). The listeners, /ca and the test page are server.ts's job.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { TLSSocket } from 'node:tls';
 import { PREVIEW_HEADER } from './constants.ts';
 import type { ChannelRuntime } from './channel-runtime.ts';
 import type { Engine } from './engine.ts';
+import { isLoopback } from './net.ts';
 import type { LiveAction } from '../shared/live-state.ts';
 
 const CORS = {
@@ -22,13 +23,31 @@ export const CONTENT_TYPES = {
   vtt: 'text/vtt; charset=utf-8',
   json: 'application/json; charset=utf-8',
   text: 'text/plain; charset=utf-8',
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  /** What iOS needs to offer the CA as a configuration profile. */
+  caCert: 'application/x-x509-ca-cert',
 } as const;
 
 export type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 /** Gets requests no engine route matched; returns false to let the handler answer 404. */
 export type Fallback = (req: IncomingMessage, res: ServerResponse, url: URL) => boolean | Promise<boolean>;
 
-function send(
+/** Request counters for checks: `/time` per scheme shows whether players sync their clock over HTTPS too. */
+export interface RequestStats {
+  time: { http: number; https: number };
+}
+
+export interface HandlerOptions {
+  fallback?: Fallback;
+  stats?: RequestStats;
+}
+
+/**
+ * Streams carry `no-store`: a channel restarted with other settings serves different bytes under the same URLs, and
+ * a 404 for a segment that doesn't exist yet must not stick. (The test page's libraries are cached: server.ts.)
+ */
+export function send(
   res: ServerResponse,
   status: number,
   body: string | Buffer,
@@ -58,24 +77,47 @@ const CONTROL_ROUTES: Record<string, (ch: ChannelRuntime) => LiveAction> = {
   'go-live': () => 'goLive',
 };
 
-export function createHandler(engine: Engine, fallback?: Fallback): Handler {
+export function createHandler(engine: Engine, opts: HandlerOptions = {}): Handler {
+  const stats = opts.stats ?? { time: { http: 0, https: 0 } };
   return (req, res) => {
-    handle(engine, req, res, fallback).catch((e: unknown) => {
+    handle(engine, req, res, stats, opts.fallback).catch((e: unknown) => {
       if (!res.headersSent) send(res, 500, (e as Error).message);
       else res.destroy();
     });
   };
 }
 
-async function handle(engine: Engine, req: IncomingMessage, res: ServerResponse, fallback?: Fallback): Promise<void> {
+async function handle(
+  engine: Engine,
+  req: IncomingMessage,
+  res: ServerResponse,
+  stats: RequestStats,
+  fallback?: Fallback,
+): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const p = url.pathname;
   const method = req.method ?? 'GET';
   if (method === 'OPTIONS') return send(res, 204, '');
 
-  if (p === '/time') return send(res, 200, new Date(engine.now()).toISOString());
+  if (p === '/time') {
+    stats.time[requestScheme(req)]++;
+    return send(res, 200, new Date(engine.now()).toISOString());
+  }
 
-  if (p.startsWith('/api/')) return api(engine, res, url, method);
+  // Live controls and the app API: this Mac only. Streams are open to the network; controlling them is not.
+  if (p.startsWith('/api/')) {
+    if (!isLoopback(req.socket.remoteAddress))
+      return send(res, 403, 'The control API is only available on the Mac that runs Test Live.');
+    return api(engine, res, url, method, stats);
+  }
+
+  // Public and read-only: which channels run (for the test page's channel picker, also on phones).
+  if (p === '/channels.json' && (method === 'GET' || method === 'HEAD'))
+    return json(
+      res,
+      200,
+      engine.channels().map((c) => ({ id: c.id, name: c.preset.name, status: c.timeline.status() })),
+    );
 
   const m = /^\/ch\/([^/]+)\/(.+)$/.exec(p);
   if (m && (method === 'GET' || method === 'HEAD')) {
@@ -94,7 +136,7 @@ async function handle(engine: Engine, req: IncomingMessage, res: ServerResponse,
   return send(res, 404, 'not found');
 }
 
-function api(engine: Engine, res: ServerResponse, url: URL, method: string): void {
+function api(engine: Engine, res: ServerResponse, url: URL, method: string, stats: RequestStats): void {
   const p = url.pathname;
   if (p === '/api/channels' && method === 'GET')
     return json(
@@ -102,7 +144,7 @@ function api(engine: Engine, res: ServerResponse, url: URL, method: string): voi
       200,
       engine.channels().map((c) => c.state()),
     );
-  if (p === '/api/stats' && method === 'GET') return json(res, 200, statsSummary(engine));
+  if (p === '/api/stats' && method === 'GET') return json(res, 200, { ...statsSummary(engine), requests: stats });
 
   const m = /^\/api\/ch\/([^/]+)\/([a-z-]+)$/.exec(p);
   if (!m) return send(res, 404, 'unknown API route');

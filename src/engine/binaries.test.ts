@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveFfmpegPaths } from './binaries.ts';
+import { resolveFfmpegPaths, resolveMkcertPath } from './binaries.ts';
 
 describe('resolveFfmpegPaths', () => {
   it('uses the vendor directory by default', () => {
@@ -21,5 +21,12 @@ describe('resolveFfmpegPaths', () => {
       ffmpeg: '/app/vendor/ffmpeg',
       ffprobe: '/x/ffprobe',
     });
+  });
+});
+
+describe('resolveMkcertPath', () => {
+  it('uses the vendor directory, MKCERT_PATH overrides', () => {
+    expect(resolveMkcertPath('/app/vendor', {})).toBe('/app/vendor/mkcert');
+    expect(resolveMkcertPath('/app/vendor', { MKCERT_PATH: '/x/mkcert' })).toBe('/x/mkcert');
   });
 });

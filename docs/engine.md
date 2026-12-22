@@ -1,17 +1,34 @@
 # Engine
 
-The streaming engine (`src/engine/`): plain Node + FFmpeg, no Electron. It runs any number of channels at once and serves each as HLS and DASH from the same CMAF segments, rendered on request. This page covers the URLs, the control API and how it works inside. Decisions and their reasons are in `PLAN.md` §2 and `BRAINSTORM.md`.
+The streaming engine (`src/engine/`): plain Node + FFmpeg, no Electron. It runs any number of channels at once and serves each as HLS and DASH from the same CMAF segments, rendered on request, over HTTP and HTTPS to this Mac and the network. This page covers running it, the server, the URLs, the control API, HTTPS and device setup, and how it works inside. Decisions and their reasons are in `PLAN.md` §2 and `BRAINSTORM.md`.
 
 ## Running it headless
 
+`yarn engine` runs the engine and its stream server as the app will, without the UI:
+
 ```bash
-yarn engine                  # the Default channel on http://127.0.0.1:7357 (this Mac only)
+yarn engine                  # the Default channel on HTTP 7357 + HTTPS 7358, reachable from the network
 yarn engine --dvr            # DVR on (30 min window)
 yarn engine --channels 2     # two channels: default, ch2
-yarn engine --port 8000
+yarn engine --port 8000      # preferred HTTP port (--https-port for HTTPS); the next free one if taken
+yarn engine --no-https       # HTTP only
+yarn engine --trust-ca       # trust the local CA on this Mac (once; macOS asks for your password), then exit
+yarn engine --untrust-ca     # remove that trust again, then exit
 ```
 
-`FFMPEG_PATH` / `FFPROBE_PATH` override the binaries from `vendor/`, `FONT_PATH` the overlay font (default Menlo). From M2 the app serves the same handler on its real listeners.
+It prints the URLs for this Mac and for other devices (`<hostname>.local` and each IP), and whether this Mac trusts the CA. macOS may ask once to allow incoming connections for `node`: allow it, or phones can't connect. The CA and certificate live in `~/Library/Application Support/Test Live/tls/` (`--tls-dir` to change), the same folder the app uses.
+
+`FFMPEG_PATH` / `FFPROBE_PATH` / `MKCERT_PATH` override the binaries from `vendor/`, `FONT_PATH` the overlay font (default Menlo).
+
+## Server
+
+`src/engine/server.ts` (`StreamServer`) puts the engine's request handler (`http.ts`) on two listeners:
+
+- **Ports:** HTTP **7357**, HTTPS **7358**. When one is taken, the next free port is used (up to 20 tries; HTTPS never takes the HTTP port), and `server.ports` reports what was used. A port counts as taken when anything listens on it on 127.0.0.1, 0.0.0.0, ::1 or `::`: on macOS a dual-stack bind succeeds next to a listener on one of the first three, and would then miss the traffic meant for it.
+- **Dual stack:** both listen on `::` with IPv4 mapped in, not on `0.0.0.0`: iOS resolves `<hostname>.local` to the Mac's IPv6 link-local address (`docs/spikes.md` §1). Without IPv6 on the Mac they fall back to `0.0.0.0`.
+- **Network changes:** every 5 s the server compares the Mac's name and IPv4 addresses with the last ones. On a change it renews the certificate (new SANs), swaps it into the running HTTPS listener and tells the app (`onNetworkChange`), whose URLs changed too.
+- **Headers:** open CORS everywhere. Streams and API answers are `Cache-Control: no-store` (a channel restarted with other settings serves different bytes under the same URLs, and a 404 for a segment that doesn't exist yet must not stick). The test page's libraries are `no-cache` with an `ETag` (mostly answered with 304).
+- **HTTPS failures** don't stop streaming: without a certificate (e.g. mkcert missing) only HTTP runs, and `server.httpsError` says why.
 
 ## URLs
 
@@ -26,11 +43,22 @@ Per channel (`<id>` is the channel's stable id; renaming a channel doesn't chang
 | `/ch/<id>/<track>/<n>.m4s` | media segment *n* (video, audio, and `wvtt` subtitles for DASH) |
 | `/ch/<id>/sub_<lang>/<n>.vtt` | WebVTT subtitle segment (HLS) |
 | `/ch/<id>/<track>/t<time>.m4s` | DASH `$Time$` URL: the same bytes as `<n>.m4s` (404 if `time` isn't a segment start) |
-| `/time` | UTCTiming (`http-xsdate`): the server's clock in ISO format |
+| `/time` | UTCTiming (`http-xsdate`): the server's clock in ISO format. The MPD's UTCTiming URL uses the request's scheme and host (`https://…/time` on HTTPS: an `http://` URL there is blocked as mixed content, and dash.js then silently uses the device clock). |
+
+Server-wide:
+
+| URL | What |
+|---|---|
+| `/player.html` | the test page (below); `/` redirects to it |
+| `/player/libs/<file>` | the player libraries the test page loads |
+| `/channels.json` | the running channels (`id`, `name`, `status`): public and read-only, for the test page's channel picker |
+| `/ca` | the local CA certificate (`rootCA.pem`, `application/x-x509-ca-cert`), **plain HTTP only** (404 over HTTPS): a device can't use HTTPS before it trusts the CA. Never the key. |
 
 Segments answer **200** inside the window, **404** for the future (including the segment still being produced) and for segments that never existed (outages, ended periods), and **410** for segments that fell out of the window. Everything is `Cache-Control: no-store`, with open CORS.
 
 ## Control API
+
+**This Mac only:** every `/api/…` request from an address other than loopback (127.0.0.0/8, ::1) gets **403**. Streams are open to the network; controlling them is not.
 
 | Request | What |
 |---|---|
@@ -44,7 +72,27 @@ Segments answer **200** inside the window, **404** for the future (including the
 
 Add `?at=<segment>` to a POST to schedule it at a chosen future boundary instead of the next one (e.g. an outage at a segment with `n mod 4 = 0`). A POST answers `200 {ok: true, events, state}`, or **409** `{ok: false, error, state}` when the state machine rejects it, with the reason (`"Outage start is not possible: the stream has ended"`).
 
-The live controls follow a state machine (`src/shared/live-state.ts`): Live ⇄ Outage; Live or Outage → Ended (End closes an open outage); Ended → Live; Program change only while live. `state.status` is the status after every scheduled event (what the buttons act on), `state.onAir` what is on air right now, `state.allowedActions` the actions that apply. `state.players` counts distinct IP + user agent that fetched in the last 30 s; requests with an `X-Test-Live-Preview` header (the app's preview) don't count.
+The live controls follow a state machine (`src/shared/live-state.ts`): Live ⇄ Outage; Live or Outage → Ended (End closes an open outage); Ended → Live; Program change only while live. `state.status` is the status after every scheduled event (what the buttons act on), `state.onAir` what is on air right now, `state.allowedActions` the actions that apply. `state.players` counts distinct IP + user agent that fetched in the last 30 s; requests with an `X-Test-Live-Preview` header (the app's preview) don't count. `/api/stats` also counts `/time` requests per scheme (`requests.time`).
+
+## HTTPS and device setup
+
+`src/engine/certs.ts` (`CertManager`) drives the bundled mkcert:
+
+- **CA:** created by mkcert on first use in `<tls dir>/ca` (mkcert's `CAROOT`), no password needed. Devices show it as **"mkcert `<user>@<hostname>`"**.
+- **Server certificate:** for `localhost`, `127.0.0.1`, `::1`, `<hostname>.local` and the Mac's current IPv4 addresses (IPv6 is reached through the `.local` name; global IPv6 addresses rotate and would renew the certificate for nothing). Reused while it covers exactly those hosts, is signed by the current CA and has more than 30 days left; otherwise regenerated.
+- **Trust on this Mac** (only when the user asks: `yarn engine --trust-ca`, later a button in the app): `security add-trusted-cert -r trustRoot -k login.keychain-db`, so the CA is trusted **for this macOS user**, after one password prompt from macOS, with no admin rights. mkcert's own `-install` isn't used: it calls `sudo`, which needs a terminal, and writes to the System keychain. `--untrust-ca` removes the trust and the certificate. The Mac only needs this for its own browsers; phones trust the CA themselves.
+- **Trust on an iPhone** (verified on iOS 27.2.1, `docs/spikes.md` §1): in Safari open `http://<hostname>.local:7357/ca` (or the IP) → *"This website is trying to download a configuration profile"* → **Allow** → Settings → *Profile Downloaded* → **Install** (passcode) → Settings → General → About → **Certificate Trust Settings** → turn on full trust for "mkcert `<user>@<hostname>`". Afterwards `https://…:7358/…` plays without warnings. To undo: Settings → General → VPN & Device Management → remove the profile.
+- Tests never touch a keychain: they use a temporary directory, Node trusts the CA through `tls.setDefaultCACertificates` in the test process, and the test Chrome through `--ignore-certificate-errors-spki-list`.
+
+## Test page
+
+`/player.html` (source: `src/player/player.html`, a port of the POC's page) plays a channel with **hls.js 1.7.5**, **Shaka 4.16.60**, **dash.js 4.7.4 / 5.3.0** or the browser's native HLS. The libraries are pinned devDependencies served by the app (`src/engine/player-assets.ts`), so phones need no internet. Packaged, they go to `Resources/player/` (`electron-builder.yml`).
+
+- **Pick** a channel (from `/channels.json`), format, player (and dash.js version), press **Load**; subtitles from the player's track list.
+- **Switches** (apply on the next Load, kept in the URL): *hls.js: live duration Infinity* (`liveDurationInfinity: true`; hls.js's default `false` ends playback on Safari at ~1 in 4 outages) and *Shaka: prefetch (HLS)* (Shaka 4.16 then shows no subtitles; off by default here).
+- **Live controls** (Program change, Outage on/off, End stream, Go live again) with the channel state, enabled per the state machine. They call the control API, so they only appear on this Mac; on other devices the page says the controls are on the Mac.
+- **Log:** player errors and the media element events `ended`, `pause`, `waiting`, `stalled`, `playing` with `t` / `bufEnd` / `dur` (tells a stall from an end).
+- **URL options** (also the automation hooks of the browser check): `ch=<id>`, `fmt=hls|dash`, `lib=hlsjs|shaka|dashjs|native`, `djsv=4|5`, `infinity=1`, `prefetch=1`, `sub=en|hu`, `autoplay=1`. `window.__report()` returns the player state for automation.
 
 ## How it works
 
@@ -67,8 +115,8 @@ The live controls follow a state machine (`src/shared/live-state.ts`): Live ⇄ 
 ## Tests
 
 - `yarn test`: unit tests next to the code, including the timeline math, the state machine, both manifest formats, the MP4 boxes and the audio splice (the last two use FFmpeg from `vendor/`).
-- `yarn test:integration`: a fresh engine with three channels at once. Two are checked over HTTP by `tests/integration/verify.ts` (port of the POC's verify: manifests, timing, audio, subtitles, status codes, every live control, outages at both alignments). The third plays in headless Chrome with hls.js, Shaka (DASH and HLS) and dash.js 4/5 (`browser-check.ts`). Render times are compared with `docs/spikes.md` §3. Known player limitations from the POC are reported as **EXPECTED**. Needs Chrome, and internet for the player libraries (pinned on jsDelivr) until M2 bundles them.
-  - Options: `--only verify|browser`; `ONLY=basic|outage` (browser scenarios whose name contains one of the words), `PLAYERS=Shaka` (players whose name contains it), `CASE_TIMEOUT=<s>` per browser scenario (default 300). A full run takes about 10 minutes.
+- `yarn test:integration`: a fresh engine with three channels at once on the real stream server (7357 / 7358 or the next free ports, a temporary CA). `server-check.ts` checks both schemes over 127.0.0.1, ::1, localhost, `<hostname>.local` and the LAN address, `/ca` (HTTP only), the 403 from the LAN address, the UTCTiming URL per scheme and the bundled libraries. Two channels are checked by `verify.ts` (port of the POC's verify: manifests, timing, audio, subtitles, status codes, every live control, outages at both alignments), one over HTTP and one over HTTPS. The third plays in headless Chrome over HTTPS with hls.js, Shaka (DASH and HLS) and dash.js 4/5 from the test page (`browser-check.ts`), with no internet (Chrome resolves no host names but the ones under test); it also opens the page via the LAN address, where the live controls must be hidden, and checks that dash.js fetched `/time` over HTTPS. Render times are compared with `docs/spikes.md` §3. Known player limitations from the POC (`docs/poc-report.md`) are reported as **EXPECTED**. Needs Chrome.
+  - Options: `--only verify|browser`; `--browser-scheme http`; `ONLY=basic|outage` (browser scenarios whose name contains one of the words), `PLAYERS=Shaka` (players whose name contains it), `CASE_TIMEOUT=<s>` per browser scenario (default 300). A full run takes about 10 minutes.
   - Each player gets its own Chrome window: Chrome defers media loading in background tabs, so in one window only the front tab would play.
   - After an outage the browser check waits up to 90 s for each player to play past the hole and allows the live delay to grow by the outage length. Shaka needs that: it stretches the segment before a SegmentTimeline hole over the hole, so its maximum segment duration, and with it its live delay, grows by the outage length, and it jumps the gap only once its seek range reaches the far side (about 55 s after a 30 s outage). Shaka + HLS recovers after about 25 s.
   - The test page turns Shaka's segment prefetch off for HLS: with it on, Shaka 4.16 fetches the first subtitle segment, never appends it and stops fetching subtitles (`&prefetch=1` on the page reproduces it).

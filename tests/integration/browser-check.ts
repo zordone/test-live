@@ -1,8 +1,10 @@
-// Port of poc/scripts/browser-check.ts: plays a channel in headless Chrome (DevTools protocol) with hls.js, Shaka
-// (DASH and HLS) and dash.js 4 / 5. Every player runs in its own window during the same scenario, so each outage is
-// triggered once for all of them.
+// Port of the POC's scripts/browser-check.ts (docs/poc-report.md): plays a channel in headless Chrome (DevTools protocol) with hls.js, Shaka
+// (DASH and HLS) and dash.js 4 / 5, on the app's test page (/player.html) with the libraries the app bundles. Every
+// player runs in its own window during the same scenario, so each outage is triggered once for all of them.
+// Chrome gets no internet (every host name but localhost fails to resolve) and trusts the test certificate by its
+// public key (--ignore-certificate-errors-spki-list), so nothing is installed in the Mac's keychain.
 //
-// Known player limitations (poc/POC-REPORT.md, round 2) are reported as EXPECTED, not as failures:
+// Known player limitations (docs/poc-report.md, round 2) are reported as EXPECTED, not as failures:
 //   dash.js 4/5 sit at a hole at the live edge forever (outage mid-playback, join during an outage)
 //   dash.js 5 stops at the hole when seeking back across a gap
 //   Shaka + HLS stalls when it joins with a gap near the live edge
@@ -56,6 +58,8 @@ interface PlayerReport {
   textTracks: string[];
   buffered: string[];
   subtitleRequests: string[];
+  foreignRequests: string[];
+  controlsVisible: boolean;
   activeCues: string[];
   log: string[];
   errors: string[];
@@ -75,7 +79,22 @@ function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   ]).finally(() => clearTimeout(timer));
 }
 
-export async function browserCheck(base: string, channelId: string, report: Report, only?: string): Promise<void> {
+export interface BrowserCheckOptions {
+  /** Scenario filter (`basic|outage`). */
+  only?: string;
+  /** SHA256 of the server certificate's (and CA's) SubjectPublicKeyInfo, base64: Chrome accepts those. */
+  spki?: string[];
+  /** The test page via the Mac's LAN address: the live controls must be hidden there. */
+  lanBase?: string;
+}
+
+export async function browserCheck(
+  base: string,
+  channelId: string,
+  report: Report,
+  opts: BrowserCheckOptions = {},
+): Promise<void> {
+  const { only, spki = [], lanBase } = opts;
   if (!fs.existsSync(CHROME)) {
     report.line('FAIL', `Chrome not found at ${CHROME} (set CHROME_PATH)`);
     return;
@@ -96,6 +115,13 @@ export async function browserCheck(base: string, channelId: string, report: Repo
       '--disable-background-timer-throttling',
       '--disable-backgrounding-occluded-windows',
       '--disable-renderer-backgrounding',
+      // No internet: the page must work with the app's bundled player libraries alone. The rule also catches IP
+      // literals, so the hosts this check uses are excluded.
+      `--host-resolver-rules=MAP * ~NOTFOUND, ${[base, lanBase]
+        .filter((u): u is string => !!u)
+        .map((u) => `EXCLUDE ${new URL(u).hostname}`)
+        .join(', ')}`,
+      ...(spki.length ? [`--ignore-certificate-errors-spki-list=${spki.join(',')}`] : []),
       'about:blank',
     ],
     { stdio: 'ignore' },
@@ -145,8 +171,8 @@ export async function browserCheck(base: string, channelId: string, report: Repo
    * Each player gets its own window: Chrome defers media loading in background tabs, so in one window with several
    * tabs only the front tab would play.
    */
-  async function open(player: Player, extra = ''): Promise<Page> {
-    const url = `${base}/player.html?ch=${channelId}&${player.q}${extra}&autoplay=1`;
+  async function open(player: Player, extra = '', pageBase = base): Promise<Page> {
+    const url = `${pageBase}/player.html?ch=${channelId}&${player.q}${extra}&autoplay=1`;
     const b = await connectBrowser();
     const created = (await b.send('Target.createTarget', { url, newWindow: true })) as {
       result?: { targetId: string };
@@ -199,7 +225,7 @@ export async function browserCheck(base: string, channelId: string, report: Repo
     else
       report.line(
         known ? 'EXPECTED' : 'FAIL',
-        `${p.player.name} · ${scenario}: ${detail}${known ? ' (known player limitation, poc/POC-REPORT.md)' : ''}`,
+        `${p.player.name} · ${scenario}: ${detail}${known ? ' (known player limitation, docs/poc-report.md)' : ''}`,
       );
   }
 
@@ -288,6 +314,22 @@ export async function browserCheck(base: string, channelId: string, report: Repo
         const ps = await Promise.all(PLAYERS.map((pl) => open(pl, `&sub=${pl.q.includes('dash') ? 'en' : 'hu'}`)));
         await sleep(18000);
         await Promise.all(ps.map((p) => checkPlaying(p, 'basic', { maxBehind: 40, cues: true })));
+        for (const p of ps) {
+          const r = await playerReport(p);
+          report.ok(
+            r.foreignRequests.length === 0 && r.controlsVisible,
+            `${p.player.name}: test page loaded nothing from other origins ${JSON.stringify(r.foreignRequests)}, live controls shown on this Mac`,
+          );
+        }
+        if (lanBase) {
+          // As a phone sees it: the network URL plays, the live controls are hidden (the API answers 403).
+          const hls = PLAYERS.find((pl) => pl.name === 'hls.js + HLS') ?? PLAYERS[0]!;
+          const remote = await open({ ...hls, name: `${hls.name} via ${lanBase}` }, '', lanBase);
+          await sleep(15000);
+          await checkPlaying(remote, 'basic', { maxBehind: 40 });
+          const r = await playerReport(remote);
+          report.ok(!r.controlsVisible, `${remote.player.name}: live controls hidden on the network URL`);
+        }
         const shaka = ps.find((p) => p.player.name === 'Shaka + DASH');
         if (!shaka) return;
         const labels = (await playerReport(shaka)).subtitleLabels;

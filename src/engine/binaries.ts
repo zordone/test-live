@@ -19,3 +19,8 @@ export function resolveFfmpegPaths(vendorDir: string, env: NodeJS.ProcessEnv = p
   const ffprobe = env.FFPROBE_PATH || path.join(ffprobeDir, 'ffprobe');
   return { ffmpeg, ffprobe };
 }
+
+/** The bundled mkcert (HTTPS certificates); MKCERT_PATH overrides it. */
+export function resolveMkcertPath(vendorDir: string, env: NodeJS.ProcessEnv = process.env): string {
+  return env.MKCERT_PATH || path.join(vendorDir, 'mkcert');
+}
