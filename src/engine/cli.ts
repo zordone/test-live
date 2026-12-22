@@ -41,14 +41,15 @@ if (values['trust-ca'] || values['untrust-ca']) {
     console.error('No CA yet: run `yarn engine` once first (it creates the CA and the HTTPS certificate).');
     process.exit(1);
   }
+  let trusted: boolean;
   if (values['trust-ca']) {
     console.log(`Trusting "${certs.caName()}" for this macOS user (macOS asks for your password)…`);
-    await certs.trustCa();
+    trusted = await certs.trustCa();
   } else {
     console.log(`Removing the trust in "${certs.caName()}" (macOS may ask for your password)…`);
-    await certs.untrustCa();
+    trusted = await certs.untrustCa();
   }
-  console.log(`Done. Trusted on this Mac: ${(await certs.isCaTrusted()) ? 'yes' : 'no'}`);
+  console.log(`Done. Trusted on this Mac: ${trusted ? 'yes' : 'no'}`);
   process.exit(0);
 }
 

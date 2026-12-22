@@ -50,7 +50,11 @@ export interface CertManagerOptions {
   /** Holds the CA (`ca/`, mkcert's CAROOT) and the server certificate. */
   dir: string;
   run?: Runner;
+  /** How long trustCa()/untrustCa() wait for macOS to report the new trust state, and how often they look. */
+  settle?: { timeoutMs: number; stepMs: number };
 }
+
+const SETTLE = { timeoutMs: 5000, stepMs: 250 };
 
 export class CertManager {
   readonly caRoot: string;
@@ -58,6 +62,7 @@ export class CertManager {
   private readonly certFile: string;
   private readonly keyFile: string;
   private readonly run: Runner;
+  private readonly settle: { timeoutMs: number; stepMs: number };
 
   constructor(opts: CertManagerOptions) {
     this.mkcert = opts.mkcert;
@@ -65,6 +70,7 @@ export class CertManager {
     this.certFile = path.join(opts.dir, 'server-cert.pem');
     this.keyFile = path.join(opts.dir, 'server-key.pem');
     this.run = opts.run ?? run;
+    this.settle = opts.settle ?? SETTLE;
   }
 
   get caFile(): string {
@@ -124,7 +130,7 @@ export class CertManager {
     return ca !== null && x.verify(new X509Certificate(ca).publicKey);
   }
 
-  /** Whether macOS trusts the CA for this user (mkcert's own check). Read-only. */
+  /** Whether macOS trusts the CA for this user (the system's certificate evaluation). Read-only. */
   async isCaTrusted(): Promise<boolean> {
     if (!this.caPem()) return false;
     try {
@@ -135,19 +141,37 @@ export class CertManager {
     }
   }
 
-  /** Trusts the CA for this macOS user (login keychain). macOS asks for the user's password. Only on user request. */
-  async trustCa(): Promise<void> {
+  /**
+   * Trusts the CA for this macOS user (login keychain). macOS asks for the user's password. Only on user request.
+   * Resolves with the trust state once macOS reports it.
+   */
+  async trustCa(): Promise<boolean> {
     if (!this.caPem()) throw new Error('no CA yet: generate a certificate first');
     await this.run('/usr/bin/security', ['add-trusted-cert', '-r', 'trustRoot', '-k', loginKeychain(), this.caFile]);
+    return this.settled(true);
   }
 
-  /** Undoes trustCa(): removes the trust setting and the certificate from the login keychain. */
-  async untrustCa(): Promise<void> {
+  /** Undoes trustCa(): removes the trust setting and the certificate from the login keychain. Resolves like trustCa. */
+  async untrustCa(): Promise<boolean> {
     const pem = this.caPem();
-    if (!pem) return;
+    if (!pem) return false;
     await this.run('/usr/bin/security', ['remove-trusted-cert', this.caFile]);
     const sha1 = new X509Certificate(pem).fingerprint.replaceAll(':', '');
     await this.run('/usr/bin/security', ['delete-certificate', '-Z', sha1, loginKeychain()]);
+    return this.settled(false);
+  }
+
+  /**
+   * macOS's trust daemon (trustd) picks up a trust-settings change a moment after `security` returns: checking at
+   * once can still see the old state. Waits until the check reports `want` or the timeout passes; returns the state.
+   */
+  private async settled(want: boolean): Promise<boolean> {
+    const end = Date.now() + this.settle.timeoutMs;
+    for (;;) {
+      const trusted = await this.isCaTrusted();
+      if (trusted === want || Date.now() >= end) return trusted;
+      await new Promise((r) => setTimeout(r, this.settle.stepMs));
+    }
   }
 }
 

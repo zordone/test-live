@@ -72,19 +72,49 @@ describe('CertManager', () => {
     const dir = tempDir();
     await new CertManager({ mkcert: MKCERT, dir }).ensureCert(hosts);
     const calls: string[][] = [];
+    let trusted = false;
     const fake: Runner = (file, args) => {
+      if (args[0] === 'verify-cert') return trusted ? Promise.resolve({ stdout: '' }) : Promise.reject(new Error('no'));
       calls.push([file, ...args]);
+      if (args[0] === 'add-trusted-cert') trusted = true;
+      if (args[0] === 'delete-certificate') trusted = false;
       return Promise.resolve({ stdout: '' });
     };
     const certs = new CertManager({ mkcert: MKCERT, dir, run: fake });
-    await certs.trustCa();
-    await certs.untrustCa();
+    expect(await certs.trustCa()).toBe(true);
+    expect(await certs.untrustCa()).toBe(false);
     const keychain = path.join(os.homedir(), 'Library', 'Keychains', 'login.keychain-db');
     const ca = path.join(dir, 'ca', 'rootCA.pem');
     expect(calls[0]).toEqual(['/usr/bin/security', 'add-trusted-cert', '-r', 'trustRoot', '-k', keychain, ca]);
     expect(calls[1]).toEqual(['/usr/bin/security', 'remove-trusted-cert', ca]);
     expect(calls[2]?.slice(0, 3)).toEqual(['/usr/bin/security', 'delete-certificate', '-Z']);
     expect(calls[2]?.[3]).toMatch(/^[0-9A-F]{40}$/);
+  });
+
+  it('waits for macOS to report the new trust state (trustd applies it a moment later)', async () => {
+    const dir = tempDir();
+    await new CertManager({ mkcert: MKCERT, dir }).ensureCert(hosts);
+    let verifies = 0;
+    let trustedAfter = Infinity;
+    const fake: Runner = (_file, args) => {
+      if (args[0] === 'add-trusted-cert') trustedAfter = verifies + 3; // the third check sees it
+      if (args[0] === 'remove-trusted-cert') trustedAfter = Infinity;
+      if (args[0] !== 'verify-cert') return Promise.resolve({ stdout: '' });
+      return ++verifies >= trustedAfter ? Promise.resolve({ stdout: '' }) : Promise.reject(new Error('not trusted'));
+    };
+    const certs = new CertManager({ mkcert: MKCERT, dir, run: fake, settle: { timeoutMs: 2000, stepMs: 1 } });
+    expect(await certs.trustCa()).toBe(true);
+    expect(verifies).toBe(3);
+    expect(await certs.untrustCa()).toBe(false);
+    // A state that never comes: gives up after the timeout and reports what it sees.
+    const stuck = new CertManager({
+      mkcert: MKCERT,
+      dir,
+      run: (_f, args) =>
+        args[0] === 'verify-cert' ? Promise.reject(new Error('no')) : Promise.resolve({ stdout: '' }),
+      settle: { timeoutMs: 20, stepMs: 5 },
+    });
+    expect(await stuck.trustCa()).toBe(false);
   });
 
   it('refuses to trust before a CA exists', async () => {
