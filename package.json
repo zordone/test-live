@@ -1,0 +1,47 @@
+{
+  "name": "test-live",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local, synthetic live streams (HLS + DASH) for testing live features of web clients",
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "postinstall": "node scripts/fetch-binaries.ts",
+    "fetch-binaries": "node scripts/fetch-binaries.ts",
+    "dev": "node scripts/fetch-binaries.ts && electron-vite dev",
+    "build": "node scripts/fetch-binaries.ts && electron-vite build",
+    "start": "electron-vite preview",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba",
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6",
+    "electron": "^45",
+    "electron-vite": "^6",
+    "eslint": "^10",
+    "eslint-config-prettier": "^10",
+    "eslint-plugin-react-hooks": "^7",
+    "eslint-plugin-react-refresh": "^0.5",
+    "globals": "^17",
+    "prettier": "^3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8",
+    "vite": "^8",
+    "vitest": "^5"
+  }
+}

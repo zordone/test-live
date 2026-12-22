@@ -1,0 +1,9 @@
+out/
+dist/
+vendor/
+poc/
+.yarn/
+.idea/
+yarn.lock
+# Hand-written docs: keep their formatting as written.
+*.md

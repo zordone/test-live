@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // Node-side code (engine, main, scripts) runs either bundled by electron-vite or directly with
+    // Node's type stripping (scripts, and the headless engine from M1): NodeNext module rules and
+    // erasable-only syntax keep both working. Relative imports use explicit .ts extensions.
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src/engine", "src/main", "src/shared", "scripts", "tests", "electron.vite.config.ts", "vitest.config.ts"]
+}
