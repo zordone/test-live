@@ -1,4 +1,4 @@
-// Port of poc/scripts/verify.ts: manifests, segments, timing, audio, subtitles, status codes and every live control,
+// Port of the POC's scripts/verify.ts (docs/poc-report.md): manifests, segments, timing, audio, subtitles, status codes and every live control,
 // checked over HTTP against one channel of a running engine. Expects a freshly started channel (no gaps yet).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

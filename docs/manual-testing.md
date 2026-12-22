@@ -1,5 +1,7 @@
 # Manual testing: POC on Safari and iPhone
 
+> This checklist was written for the POC (retired at the end of M2; its code is in git history). M6 rewrites it for the app, over HTTPS. Until then, `yarn engine` and its test page replace `cd poc && yarn start:lan` (see `docs/engine.md`): ports 7357 (HTTP) / 7358 (HTTPS) instead of 8080, and the control routes are per channel (`/api/ch/default/…`).
+
 What the automated checks can't cover: real Safari, real phones, subtitles by eye, A/V sync by ear.
 
 ## Before you start

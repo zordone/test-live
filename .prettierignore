@@ -1,7 +1,6 @@
 out/
 dist/
 vendor/
-poc/
 .yarn/
 .idea/
 yarn.lock
