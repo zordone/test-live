@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Test Live · integration player</title>
+    <!--
+  A minimal port of the POC test page (poc/public/player.html), used by tests/integration/browser-check.ts until M2
+  delivers the real test page. Player libraries come from jsDelivr, pinned to exact versions (the ones the POC was
+  tested with: hls.js 1, Shaka 4, dash.js 4 and 5).
+  URL: ?ch=<channelId>&fmt=hls|dash&lib=hlsjs|shaka|dashjs|native[&djsv=5][&infinity=1][&sub=en|hu][&autoplay=1]
+       [&prefetch=1]: keep Shaka's segment prefetch on for HLS (off by default, see below)
+-->
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 -apple-system,
+          system-ui,
+          sans-serif;
+        background: #0f1f19;
+        color: #d8dbda;
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px;
+        display: grid;
+        gap: 14px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      select,
+      button {
+        font: inherit;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: 6px;
+        border: 1px solid rgba(245, 245, 245, 0.18);
+        background: #234038;
+        color: #f5f5f5;
+      }
+      video {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #000;
+      }
+      pre {
+        margin: 0;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.3);
+        font-size: 12px;
+        max-height: 220px;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="row">
+        <label
+          >Format
+          <select id="fmt">
+            <option value="hls">HLS</option>
+            <option value="dash">DASH</option>
+          </select></label
+        >
+        <label
+          >Player
+          <select id="lib">
+            <option value="hlsjs">hls.js</option>
+            <option value="shaka">Shaka</option>
+            <option value="dashjs">dash.js</option>
+            <option value="native">Native (Safari)</option>
+          </select></label
+        >
+        <button id="load">Load</button>
+        <label
+          >Subtitles
+          <select id="subs">
+            <option value="">Off</option>
+          </select></label
+        >
+      </div>
+      <video id="v" controls muted playsinline></video>
+      <div class="row">
+        <button id="pc">Program change</button>
+        <button id="out">Outage on/off</button>
+        <button id="end">End stream</button>
+        <button id="live">Go live again</button>
+      </div>
+      <pre id="log"></pre>
+    </main>
+    <script>
+      const LIBS = {
+        hlsjs: 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js',
+        shaka: 'https://cdn.jsdelivr.net/npm/shaka-player@4.16.61/dist/shaka-player.compiled.js',
+        dashjs4: 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js',
+        dashjs5: 'https://cdn.jsdelivr.net/npm/dashjs@5.3.0/dist/modern/umd/dash.all.min.js',
+      };
+      const $ = (id) => document.getElementById(id);
+      const q = new URLSearchParams(location.search);
+      const ch = q.get('ch') || 'default';
+      const base = location.origin + '/ch/' + ch + '/';
+      const errors = [],
+        warnings = [];
+      let player = null;
+      const log = (...a) => {
+        $('log').textContent =
+          new Date().toLocaleTimeString() + '  ' + a.join(' ') + '\n' + $('log').textContent.slice(0, 4000);
+      };
+      const loadScript = (src) =>
+        new Promise((ok, err) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = ok;
+          s.onerror = err;
+          document.head.appendChild(s);
+        });
+
+      async function load() {
+        const fmt = $('fmt').value,
+          lib = $('lib').value,
+          v = $('v');
+        const url = base + (fmt === 'hls' ? 'master.m3u8' : 'manifest.mpd');
+        log('load', lib, url);
+        if (lib === 'native') {
+          v.src = url;
+          v.play();
+          return;
+        }
+        if (lib === 'hlsjs') {
+          if (!window.Hls) await loadScript(LIBS.hlsjs);
+          // ?infinity=1: MediaSource duration = Infinity for live (hls.js default: the playlist end).
+          player = new Hls({ liveDurationInfinity: q.get('infinity') === '1' });
+          player.on(Hls.Events.ERROR, (_, d) => {
+            log('hls.js error', d.type, d.details, d.fatal ? 'FATAL' : '');
+            (d.fatal ? errors : warnings).push('hls.js ' + d.details);
+          });
+          player.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, d) =>
+            fillSubs(d.subtitleTracks.map((t, i) => ({ id: i, label: t.name + ' (' + t.lang + ')' }))),
+          );
+          player.loadSource(url);
+          player.attachMedia(v);
+          v.play();
+          return;
+        }
+        if (lib === 'dashjs') {
+          const v5 = q.get('djsv') === '5';
+          if (!window.dashjs) await loadScript(v5 ? LIBS.dashjs5 : LIBS.dashjs4);
+          player = dashjs.MediaPlayer().create();
+          player.on(dashjs.MediaPlayer.events.ERROR, (e) => {
+            const d = e.error || {};
+            log('dash.js error', d.code, d.message || '');
+            errors.push('dash.js ' + d.code);
+          });
+          player.initialize(v, url, true);
+          return;
+        }
+        if (!window.shaka) await loadScript(LIBS.shaka);
+        shaka.polyfill.installAll();
+        player = new shaka.Player();
+        await player.attach(v);
+        player.addEventListener('error', (e) => {
+          const crit = e.detail.severity === 2;
+          log('shaka error', e.detail.code, crit ? 'CRITICAL' : 'recoverable');
+          (crit ? errors : warnings).push('shaka ' + e.detail.code);
+        });
+        player.addEventListener('trackschanged', () =>
+          fillSubs(
+            player.getTextTracks().map((t) => ({ id: t.id, label: (t.label || t.language) + ' (' + t.language + ')' })),
+          ),
+        );
+        if (fmt === 'hls' && q.get('prefetch') !== '1') {
+          // Shaka 4.16 + HLS with its segment prefetch on fetches the first subtitle segment, never appends it and
+          // then stops fetching subtitles (no cues, no error). &prefetch=1 reproduces it.
+          player.configure('streaming.segmentPrefetchLimit', 0);
+        }
+        try {
+          await player.load(url);
+          v.play();
+        } catch (e) {
+          log('shaka load failed', e.code);
+          errors.push('shaka load ' + e.code);
+        }
+      }
+
+      function fillSubs(tracks) {
+        const sel = $('subs');
+        sel.innerHTML = '<option value="">Off</option>';
+        for (const t of tracks) {
+          const o = document.createElement('option');
+          o.value = t.id;
+          o.textContent = t.label;
+          sel.appendChild(o);
+        }
+      }
+      $('subs').onchange = () => {
+        const val = $('subs').value;
+        if (player && window.Hls && player instanceof Hls) {
+          player.subtitleTrack = val === '' ? -1 : Number(val);
+          player.subtitleDisplay = val !== '';
+        } else if (player && player.selectTextTrack) {
+          if (val === '') player.setTextTrackVisibility(false);
+          else {
+            player.selectTextTrack(player.getTextTracks().find((t) => String(t.id) === val));
+            player.setTextTrackVisibility(true);
+          }
+        }
+      };
+
+      const post = async (p) => {
+        const r = await fetch('/api/ch/' + ch + '/' + p, { method: 'POST' });
+        log(p, '→', r.status);
+      };
+      $('pc').onclick = () => post('program-change');
+      $('out').onclick = () => post('outage');
+      $('end').onclick = () => post('end');
+      $('live').onclick = () => post('go-live');
+      $('load').onclick = load;
+
+      if (q.get('fmt')) $('fmt').value = q.get('fmt');
+      if (q.get('lib')) $('lib').value = q.get('lib');
+      window.addEventListener('error', (e) => errors.push(String(e.message)));
+      $('v').addEventListener('error', () =>
+        errors.push('video element error ' + ($('v').error && $('v').error.message)),
+      );
+      for (const ev of ['ended', 'pause', 'waiting', 'stalled', 'playing'])
+        $('v').addEventListener(ev, () => {
+          const v = $('v'),
+            b = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : NaN;
+          log('video', ev, `t=${v.currentTime.toFixed(2)} bufEnd=${b.toFixed(2)} dur=${v.duration}`);
+        });
+      if (q.get('autoplay'))
+        load()
+          .then(() => {
+            if (!q.get('sub')) return;
+            const pick = () => {
+              const opt = [...$('subs').options].find((o) => o.textContent.includes('(' + q.get('sub') + ')'));
+              if (!opt) return setTimeout(pick, 500);
+              $('subs').value = opt.value;
+              $('subs').onchange();
+            };
+            pick();
+          })
+          .catch((e) => errors.push('load failed: ' + e));
+
+      window.__report = () => {
+        const v = $('v');
+        const cues = [];
+        for (const t of v.textTracks)
+          if (t.mode === 'showing' && t.activeCues) for (const c of t.activeCues) cues.push(c.text);
+        return {
+          currentTime: v.currentTime,
+          paused: v.paused,
+          readyState: v.readyState,
+          videoHeight: v.videoHeight,
+          seekable: v.seekable.length ? [v.seekable.start(0), v.seekable.end(v.seekable.length - 1)] : null,
+          subtitleLabels: [...$('subs').options].map((o) => o.textContent),
+          textTracks: [...v.textTracks].map(
+            (t) => t.label + '/' + t.language + '/' + t.mode + '/' + (t.cues ? t.cues.length : '-'),
+          ),
+          buffered: [...Array(v.buffered.length).keys()].map(
+            (i) => v.buffered.start(i).toFixed(2) + '–' + v.buffered.end(i).toFixed(2),
+          ),
+          subtitleRequests: performance
+            .getEntriesByType('resource')
+            .filter((e) => /\/sub_/.test(e.name))
+            .map((e) => e.name.split('/').slice(-2).join('/'))
+            .slice(-3),
+          activeCues: cues,
+          log: $('log').textContent.split('\n').slice(0, 8),
+          errors,
+          warnings: [...new Set(warnings)],
+        };
+      };
+    </script>
+  </body>
+</html>
