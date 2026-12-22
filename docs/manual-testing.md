@@ -1,4 +1,4 @@
-# Manual testing: POC on Safari, iPhone and Android
+# Manual testing: POC on Safari and iPhone
 
 What the automated checks can't cover: real Safari, real phones, subtitles by eye, A/V sync by ear.
 
@@ -15,7 +15,7 @@ What the automated checks can't cover: real Safari, real phones, subtitles by ey
 4. Find the Mac's addresses (the server log also prints them):
    ```bash
    scutil --get LocalHostName    # → <name>, use http://<name>.local:8080
-   ipconfig getifaddr en0        # → IP, use http://<ip>:8080 (more reliable on Android)
+   ipconfig getifaddr en0        # → IP, use http://<ip>:8080 (works when `.local` doesn't)
    ```
 5. Test page: `http://<address>:8080/player.html`. Pick a **Format** and **Player**, press **Load**. The buttons below the video trigger the live controls, and the log area shows player errors.
 
@@ -49,13 +49,11 @@ The POC is plain HTTP. That's fine here (no DRM); HTTPS comes with the real app.
 | iPhone Safari | HLS + **Native (Safari)** | The most important iOS case |
 | iPhone Safari | Open `http://<address>:8080/ch/default/master.m3u8` directly | Native fullscreen player, CC menu for subtitles |
 | iPhone Safari | DASH + Shaka | Works only with ManagedMediaSource (iOS 17.1+); note the result |
-| Android Chrome | DASH + Shaka, HLS + hls.js | Typical Android web path |
-| Android Chrome | DASH + dash.js | Optional |
 
-Mac Chrome with hls.js / Shaka is already covered by the automated headless check.
+Mac Chrome with hls.js / Shaka is already covered by the automated headless check. Android is out of the test scope (decided 2026-12-22): expected to work, fixed separately if it doesn't.
 
 ## Reporting back
 
 For each row, a quick ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area (or a screenshot of the video).
 
-Results of the 2026-12-22 run (iPhone + Mac Safari; Android postponed): `docs/manual-testing-results.md`.
+Results of the 2026-12-22 run (iPhone + Mac Safari): `docs/manual-testing-results.md`.
