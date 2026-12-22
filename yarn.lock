@@ -723,6 +723,72 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@svta/cml-608@npm:1.1.0":
+  version: 1.1.0
+  resolution: "@svta/cml-608@npm:1.1.0"
+  checksum: 10c0/06e3ce6c565785a985cc26a93e0cb5544545a7a2adcc85b4d6a51b68b180cbc1ef3e2a99ddcadc4e4b866cdbb6efce93febd864d4e278ebaab1ac111ff1bb32b
+  languageName: node
+  linkType: hard
+
+"@svta/cml-cmcd@npm:2.8.2":
+  version: 2.8.2
+  resolution: "@svta/cml-cmcd@npm:2.8.2"
+  peerDependencies:
+    "@svta/cml-structured-field-values": 1.1.6
+    "@svta/cml-utils": 1.6.1
+  checksum: 10c0/8fa714ac53bd5712c5cf791d01e9bb5d0c41b9bc24c5c9507908677ab59d42d2ef877c5add7cf4efead2c28976511a2f90d87bce7451e29292002d4cb03457d1
+  languageName: node
+  linkType: hard
+
+"@svta/cml-cmsd@npm:1.1.1":
+  version: 1.1.1
+  resolution: "@svta/cml-cmsd@npm:1.1.1"
+  peerDependencies:
+    "@svta/cml-cta": 1.0.9
+    "@svta/cml-structured-field-values": 1.1.6
+    "@svta/cml-utils": 1.6.1
+  checksum: 10c0/3c993670c8b76187acaada01722d24e6a05cefd0d1d39cdab579f223b8dee614e0aec3d358839d475d4b7a57f46b1835429cfca3912679a5379a8bee3369aea9
+  languageName: node
+  linkType: hard
+
+"@svta/cml-dash@npm:1.0.9":
+  version: 1.0.9
+  resolution: "@svta/cml-dash@npm:1.0.9"
+  peerDependencies:
+    "@svta/cml-utils": 1.6.1
+  checksum: 10c0/e42e316ebb9103a83df557a8e156e3022e945ccb7f9e5d78a5819c1e7467d0f727c596adc2f19b3e7fecbbc499976a2e3f4464ede871bb4a964a99421cc268e8
+  languageName: node
+  linkType: hard
+
+"@svta/cml-id3@npm:1.0.9":
+  version: 1.0.9
+  resolution: "@svta/cml-id3@npm:1.0.9"
+  peerDependencies:
+    "@svta/cml-utils": 1.6.1
+  checksum: 10c0/0d050ffee9c2fb385dfc3f503755e3786b18bc49a96d0f97fc692d1f7abe6cc3ee4f3b99ece381b36743407c82d23ec42a245544c8f2ea8bab0fefeda698182c
+  languageName: node
+  linkType: hard
+
+"@svta/cml-request@npm:1.0.21":
+  version: 1.0.21
+  resolution: "@svta/cml-request@npm:1.0.21"
+  peerDependencies:
+    "@svta/cml-cmcd": 2.8.2
+    "@svta/cml-utils": 1.6.1
+    "@svta/cml-xml": 1.2.1
+  checksum: 10c0/5066d36a8cfa6797fe2118fdf54a76c706e618fb3ca79f12174f827ea1906cc832f8fddc1300fbf7a836ec317764bba2ec7dec04d0bb9c77b7911705645ed3aa
+  languageName: node
+  linkType: hard
+
+"@svta/cml-xml@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@svta/cml-xml@npm:1.2.1"
+  peerDependencies:
+    "@svta/cml-utils": 1.6.1
+  checksum: 10c0/4e22a4d5d602ef29286bf74ebf5c6e70246f16a022a8e3c87628a735b825631efa88f91b815aa1341b1766d97d58e931398d9c45529c517395f6c5d5119be0dc
+  languageName: node
+  linkType: hard
+
 "@tybys/wasm-util@npm:^0.10.3":
   version: 0.10.5
   resolution: "@tybys/wasm-util@npm:0.10.5"
@@ -1040,6 +1106,34 @@ __metadata:
   languageName: node
   linkType: hard
 
+"bcp-47-match@npm:^1.0.0, bcp-47-match@npm:^1.0.3":
+  version: 1.0.3
+  resolution: "bcp-47-match@npm:1.0.3"
+  checksum: 10c0/f48377b5a0511ff77926ef9cb41befc6c006b562f83da80b3bdd32be45b07aeb9d0e315293407600eaa7211d8ab178c953043b17436b9ebaee22b882d573a31a
+  languageName: node
+  linkType: hard
+
+"bcp-47-normalize@npm:^1.1.1":
+  version: 1.1.1
+  resolution: "bcp-47-normalize@npm:1.1.1"
+  dependencies:
+    bcp-47: "npm:^1.0.0"
+    bcp-47-match: "npm:^1.0.0"
+  checksum: 10c0/3c6e873eb9b048892752c014db6276efa48636ed09b148e35b74725cafa8038fcef7816fdf9100ca88bbe6043ffb9b509d50c6a2b6be01687b5ddf7074197105
+  languageName: node
+  linkType: hard
+
+"bcp-47@npm:^1.0.0":
+  version: 1.0.8
+  resolution: "bcp-47@npm:1.0.8"
+  dependencies:
+    is-alphabetical: "npm:^1.0.0"
+    is-alphanumerical: "npm:^1.0.0"
+    is-decimal: "npm:^1.0.0"
+  checksum: 10c0/535f134503a57906cb1264fbfcae648768258131321ec9186883c4b83bf283aafc36a13e0f98dbd5aefa5b7022e4a9735724e465f9ea2518c550aa02ca284a9c
+  languageName: node
+  linkType: hard
+
 "brace-expansion@npm:^5.0.12":
   version: 5.1.6
   resolution: "brace-expansion@npm:5.1.6"
@@ -1098,6 +1192,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"codem-isoboxer@npm:0.3.10":
+  version: 0.3.10
+  resolution: "codem-isoboxer@npm:0.3.10"
+  checksum: 10c0/2df00af7ace2ba173d71ed95ed50774f486d2a54d3d979bb463f88cf8e551c83ff228ba625b7efdb9bfeddd22f3ad3ec717b5dc3e7176828eecf1b55dd8ee7e0
+  languageName: node
+  linkType: hard
+
+"codem-isoboxer@npm:0.3.9":
+  version: 0.3.9
+  resolution: "codem-isoboxer@npm:0.3.9"
+  checksum: 10c0/fcb4ed669a8aa4155b6a64bf640d43e6270783c2aaa1bd4298de9f36d0c10f31a77f3f6e84cc37428702f7a6ca16e5f13976907f60c4e871bddbcabcfd9470d9
+  languageName: node
+  linkType: hard
+
 "convert-source-map@npm:^2.0.0":
   version: 2.0.0
   resolution: "convert-source-map@npm:2.0.0"
@@ -1120,6 +1228,45 @@ __metadata:
   version: 3.2.4
   resolution: "csstype@npm:3.2.4"
   checksum: 10c0/29568f520e1e47b2e6e88e2cffe3b5369f08c1245c73e69595623cafb38816bd353387e0d665ce4330cfe2c9244f2a4671abe761cbd0b535bc27fab12b6b8a25
+  languageName: node
+  linkType: hard
+
+"dashjs4@npm:dashjs@4.7.4":
+  version: 4.7.4
+  resolution: "dashjs@npm:4.7.4"
+  dependencies:
+    bcp-47-match: "npm:^1.0.3"
+    bcp-47-normalize: "npm:^1.1.1"
+    codem-isoboxer: "npm:0.3.9"
+    es6-promise: "npm:^4.2.8"
+    fast-deep-equal: "npm:2.0.1"
+    html-entities: "npm:^1.2.1"
+    imsc: "npm:^1.1.5"
+    localforage: "npm:^1.7.1"
+    path-browserify: "npm:^1.0.1"
+    ua-parser-js: "npm:^1.0.37"
+  checksum: 10c0/d5e003979ed09589dc0d5a662aa7805d611c66f4aaef00e9ea3c3f003de61c454fa3899ff6f0d038abd458b72a70c2ba85b5cad266ffb0109f8ab2066f032ce1
+  languageName: node
+  linkType: hard
+
+"dashjs@npm:5.3.0":
+  version: 5.3.0
+  resolution: "dashjs@npm:5.3.0"
+  dependencies:
+    "@svta/cml-608": "npm:1.1.0"
+    "@svta/cml-cmcd": "npm:2.8.2"
+    "@svta/cml-cmsd": "npm:1.1.1"
+    "@svta/cml-dash": "npm:1.0.9"
+    "@svta/cml-id3": "npm:1.0.9"
+    "@svta/cml-request": "npm:1.0.21"
+    "@svta/cml-xml": "npm:1.2.1"
+    codem-isoboxer: "npm:0.3.10"
+    fast-deep-equal: "npm:3.1.3"
+    html-entities: "npm:^2.6.0"
+    imsc: "npm:^1.1.5"
+    localforage: "npm:^1.10.0"
+    path-browserify: "npm:^1.0.1"
+  checksum: 10c0/cfb660a4f9bb67928dccc6254d19302e5c4890a230e4f7975f6acfe7714897fed46a498c1cc5a7c4f9b966ad369438567ef1f5ec060a7b8924675f40a57a57f4
   languageName: node
   linkType: hard
 
@@ -1210,6 +1357,13 @@ __metadata:
   version: 2.3.2
   resolution: "es-module-lexer@npm:2.3.2"
   checksum: 10c0/5e7389424c43478439f12f9a6aca1750f6f99afa384fc3de329f4a45f152ab156671055008adaafc74960877abf8cc338aeebf6bed8c21297b146fd6eb7a22f8
+  languageName: node
+  linkType: hard
+
+"es6-promise@npm:^4.2.8":
+  version: 4.2.8
+  resolution: "es6-promise@npm:4.2.8"
+  checksum: 10c0/2373d9c5e9a93bdd9f9ed32ff5cb6dd3dd785368d1c21e9bbbfd07d16345b3774ae260f2bd24c8f836a6903f432b4151e7816a7fa8891ccb4e1a55a028ec42c3
   languageName: node
   linkType: hard
 
@@ -1388,7 +1542,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fast-deep-equal@npm:^3.1.1, fast-deep-equal@npm:^3.1.3":
+"fast-deep-equal@npm:2.0.1":
+  version: 2.0.1
+  resolution: "fast-deep-equal@npm:2.0.1"
+  checksum: 10c0/1602e0d6ed63493c865cc6b03f9070d6d3926e8cd086a123060b58f80a295f3f08b1ecfb479ae7c45b7fd45535202aea7cf5b49bc31bffb81c20b1502300be84
+  languageName: node
+  linkType: hard
+
+"fast-deep-equal@npm:3.1.3, fast-deep-equal@npm:^3.1.1, fast-deep-equal@npm:^3.1.3":
   version: 3.1.3
   resolution: "fast-deep-equal@npm:3.1.3"
   checksum: 10c0/40dedc862eb8992c54579c66d914635afbec43350afbbe991235fdcb4e3a8d5af1b23ae7e79bef7d4882d0ecee06c3197488026998fb19f72dc95acff1d1b1d0
@@ -1541,6 +1702,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"hls.js@npm:1.7.5":
+  version: 1.7.5
+  resolution: "hls.js@npm:1.7.5"
+  checksum: 10c0/5e76a26dbc93354fe2aba0e6c5db0823249e01183550a598b4626159263172db903c356814a976dc712a99e6814a84872a9dfa14c5c8ff919143204d6c8a8efd
+  languageName: node
+  linkType: hard
+
 "hookified@npm:^1.15.0":
   version: 1.15.1
   resolution: "hookified@npm:1.15.1"
@@ -1552,6 +1720,20 @@ __metadata:
   version: 3.3.0
   resolution: "hookified@npm:3.3.0"
   checksum: 10c0/2f638fa43201e03fee0cb514bd4bf0e8acbc44f5195578905290006f46310b6ddd5f3db814d35ca9a95038474f4e70803ab29dad4ee55fee6d49d3b18edfee75
+  languageName: node
+  linkType: hard
+
+"html-entities@npm:^1.2.1":
+  version: 1.4.0
+  resolution: "html-entities@npm:1.4.0"
+  checksum: 10c0/eb2de616fb5948e681157805687672ea90e67c8a4f21a3215888ab422a984cab61fec96860708dca3bde0ae52577515683c8e28157ac8637220bb6a57a031b85
+  languageName: node
+  linkType: hard
+
+"html-entities@npm:^2.6.0":
+  version: 2.6.1
+  resolution: "html-entities@npm:2.6.1"
+  checksum: 10c0/390512fc7ce59bb744b7432d0cc5ad845aa72d9e395604e159bdb18cf3e457ecffc2d9c0c5fba6bf48363e9bd1c19f00482039a58679899a4962766fad474e4c
   languageName: node
   linkType: hard
 
@@ -1569,10 +1751,50 @@ __metadata:
   languageName: node
   linkType: hard
 
+"immediate@npm:~3.0.5":
+  version: 3.0.6
+  resolution: "immediate@npm:3.0.6"
+  checksum: 10c0/f8ba7ede69bee9260241ad078d2d535848745ff5f6995c7c7cb41cfdc9ccc213f66e10fa5afb881f90298b24a3f7344b637b592beb4f54e582770cdce3f1f039
+  languageName: node
+  linkType: hard
+
+"imsc@npm:^1.1.5":
+  version: 1.1.5
+  resolution: "imsc@npm:1.1.5"
+  dependencies:
+    sax: "npm:1.2.1"
+  checksum: 10c0/e51014332569f9de1d2fda6eda407bf5c366f1b67fd268d37e24c191680b6f47597ff38ec2b47bc93a5d645991cfa222c29510bf6cbc4fb443db6856bb1ccbde
+  languageName: node
+  linkType: hard
+
 "imurmurhash@npm:^0.1.4":
   version: 0.1.4
   resolution: "imurmurhash@npm:0.1.4"
   checksum: 10c0/8b51313850dd33605c6c9d3fd9638b714f4c4c40250cff658209f30d40da60f78992fb2df5dabee4acf589a6a82bbc79ad5486550754bd9ec4e3fc0d4a57d6a6
+  languageName: node
+  linkType: hard
+
+"is-alphabetical@npm:^1.0.0":
+  version: 1.0.4
+  resolution: "is-alphabetical@npm:1.0.4"
+  checksum: 10c0/1505b1de5a1fd74022c05fb21b0e683a8f5229366bac8dc4d34cf6935bcfd104d1125a5e6b083fb778847629f76e5bdac538de5367bdf2b927a1356164e23985
+  languageName: node
+  linkType: hard
+
+"is-alphanumerical@npm:^1.0.0":
+  version: 1.0.4
+  resolution: "is-alphanumerical@npm:1.0.4"
+  dependencies:
+    is-alphabetical: "npm:^1.0.0"
+    is-decimal: "npm:^1.0.0"
+  checksum: 10c0/d623abae7130a7015c6bf33d99151d4e7005572fd170b86568ff4de5ae86ac7096608b87dd4a1d4dbbd497e392b6396930ba76c9297a69455909cebb68005905
+  languageName: node
+  linkType: hard
+
+"is-decimal@npm:^1.0.0":
+  version: 1.0.4
+  resolution: "is-decimal@npm:1.0.4"
+  checksum: 10c0/a4ad53c4c5c4f5a12214e7053b10326711f6a71f0c63ba1314a77bd71df566b778e4ebd29f9fb6815f07a4dc50c3767fb19bd6fc9fa05e601410f1d64ffeac48
   languageName: node
   linkType: hard
 
@@ -1661,6 +1883,15 @@ __metadata:
     prelude-ls: "npm:^1.2.1"
     type-check: "npm:~0.4.0"
   checksum: 10c0/effb03cad7c89dfa5bd4f6989364bfc79994c2042ec5966cb9b95990e2edee5cd8969ddf42616a0373ac49fac1403437deaf6e9050fbbaa3546093a59b9ac94e
+  languageName: node
+  linkType: hard
+
+"lie@npm:3.1.1":
+  version: 3.1.1
+  resolution: "lie@npm:3.1.1"
+  dependencies:
+    immediate: "npm:~3.0.5"
+  checksum: 10c0/d62685786590351b8e407814acdd89efe1cb136f05cb9236c5a97b2efdca1f631d2997310ad2d565c753db7596799870140e4777c9c9b8c44a0f6bf42d1804a1
   languageName: node
   linkType: hard
 
@@ -1781,6 +2012,15 @@ __metadata:
     lightningcss-win32-x64-msvc:
       optional: true
   checksum: 10c0/ce1f8279fbae636dbf37fa6e7385d5f98ed881d72af3362f24afbd4685e19c1fcdfecf17e5dd77f2ebee3d0c23ade276230d85842d07292229a2cffba8ff20a3
+  languageName: node
+  linkType: hard
+
+"localforage@npm:^1.10.0, localforage@npm:^1.7.1":
+  version: 1.10.0
+  resolution: "localforage@npm:1.10.0"
+  dependencies:
+    lie: "npm:3.1.1"
+  checksum: 10c0/00f19f1f97002e6721587ed5017f502d58faf80dae567d5065d4d1ee0caf0762f40d2e2dba7f0ef7d3f14ee6203242daae9ecad97359bfc10ecff36df11d85a3
   languageName: node
   linkType: hard
 
@@ -1925,6 +2165,13 @@ __metadata:
   dependencies:
     p-limit: "npm:^3.0.2"
   checksum: 10c0/2290d627ab7903b8b70d11d384fee714b797f6040d9278932754a6860845c4d3190603a0772a663c8cb5a7b21d1b16acb3a6487ebcafa9773094edc3dfe6009a
+  languageName: node
+  linkType: hard
+
+"path-browserify@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "path-browserify@npm:1.0.1"
+  checksum: 10c0/8b8c3fd5c66bd340272180590ae4ff139769e9ab79522e2eb82e3d571a89b8117c04147f65ad066dccfb42fcad902e5b7d794b3d35e0fd840491a8ddbedf8c66
   languageName: node
   linkType: hard
 
@@ -2153,6 +2400,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"sax@npm:1.2.1":
+  version: 1.2.1
+  resolution: "sax@npm:1.2.1"
+  checksum: 10c0/1ae269cfde0b3774b4c92eb744452b6740bde5c5744fe5cadef6f496e42d9b632f483fb6aff9a23c0749c94c6951b06b0c5a90a5e99c879d3401cfd5ba61dc02
+  languageName: node
+  linkType: hard
+
 "scheduler@npm:^0.28.0":
   version: 0.28.0
   resolution: "scheduler@npm:0.28.0"
@@ -2175,6 +2429,13 @@ __metadata:
   bin:
     semver: bin/semver.js
   checksum: 10c0/bf0a4d16eb067e5391323649e46b4a268644d7f8ee88e37c7668d35e861ec145b6e7df576d898007fc0d9a2cedcbc33f71460aa3bbea18eedfa5af58c064d7fe
+  languageName: node
+  linkType: hard
+
+"shaka-player@npm:4.16.60":
+  version: 4.16.60
+  resolution: "shaka-player@npm:4.16.60"
+  checksum: 10c0/e27aa431a9d64a8a9a94b1c0573dfe6f0d96b438150f17977d90a840247c5d76bf0b0bf6bc55c10eac7c52cfd2bb2fb4838171c487af911af37eb864694dd4b7
   languageName: node
   linkType: hard
 
@@ -2233,6 +2494,8 @@ __metadata:
     "@types/react": "npm:^19"
     "@types/react-dom": "npm:^19"
     "@vitejs/plugin-react": "npm:^6"
+    dashjs: "npm:5.3.0"
+    dashjs4: "npm:dashjs@4.7.4"
     electron: "npm:^45"
     electron-vite: "npm:^6"
     eslint: "npm:^10"
@@ -2240,9 +2503,11 @@ __metadata:
     eslint-plugin-react-hooks: "npm:^7"
     eslint-plugin-react-refresh: "npm:^0.5"
     globals: "npm:^17"
+    hls.js: "npm:1.7.5"
     prettier: "npm:^3"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
+    shaka-player: "npm:4.16.60"
     typescript: "npm:~6.0.3"
     typescript-eslint: "npm:^8"
     vite: "npm:^8"
@@ -2331,6 +2596,15 @@ __metadata:
     tsc: bin/tsc
     tsserver: bin/tsserver
   checksum: 10c0/2f25c74e65663c248fa1ade2b8459d9ce5372ff9dad07067310f132966ebec1d93f6c42f0baf77a6b6a7a91460463f708e6887013aaade22111037457c6b25df
+  languageName: node
+  linkType: hard
+
+"ua-parser-js@npm:^1.0.37":
+  version: 1.0.42
+  resolution: "ua-parser-js@npm:1.0.42"
+  bin:
+    ua-parser-js: script/cli.js
+  checksum: 10c0/25d47ab02777dc0052fb48d0bae6a678dffc1aa2ea080f65f77598803cf45f25d6be9670a746b0d10282c0196687d316618fdb420a349acdd36caee0f30a3a5d
   languageName: node
   linkType: hard
 

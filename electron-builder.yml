@@ -1,6 +1,8 @@
 # Packaging. `yarn dist` and the rest of this config arrive in M5.
 # vendor/ (FFmpeg, ffprobe, mkcert; fetched and verified by scripts/fetch-binaries.ts) is copied to
 # Test Live.app/Contents/Resources/vendor, where src/main/paths.ts looks for it when packaged.
+# The test page and its player libraries (pinned devDependencies) go to Resources/player: the layout
+# src/engine/player-assets.ts expects (packagedPlayerAssets); player-assets.test.ts keeps the list in step.
 productName: Test Live
 directories:
   output: dist
@@ -14,6 +16,16 @@ extraResources:
       - ffmpeg
       - ffprobe
       - mkcert
+  - from: src/player/player.html
+    to: player/player.html
+  - from: node_modules/hls.js/dist/hls.min.js
+    to: player/libs/hls.min.js
+  - from: node_modules/shaka-player/dist/shaka-player.compiled.js
+    to: player/libs/shaka-player.compiled.js
+  - from: node_modules/dashjs4/dist/dash.all.min.js
+    to: player/libs/dash4.all.min.js
+  - from: node_modules/dashjs/dist/modern/umd/dash.all.min.js
+    to: player/libs/dash5.all.min.js
 mac:
   target:
     - target: dmg

@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Test Live · test player</title>
+    <!--
+      The test page, served by the app at /player.html (port of the POC's page). Plays a channel with hls.js, Shaka,
+      dash.js or the browser's native HLS. The player libraries come from the app (/player/libs/), so phones need no
+      internet. Live controls use the control API, which only answers on the Mac: on other devices they are hidden.
+
+      URL options (also the automation hooks of tests/integration/browser-check.ts):
+        ch=<channelId>          the channel (default: the first running one)
+        fmt=hls|dash            lib=hlsjs|shaka|dashjs|native      djsv=4|5 (dash.js version, default 4)
+        infinity=1              hls.js liveDurationInfinity: true (default false, as in hls.js)
+        prefetch=1              keep Shaka's segment prefetch on for HLS (off here, see below)
+        sub=en|hu               select a subtitle track once the player lists them
+        autoplay=1              load at once
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f1f19;
+        --panel: rgba(0, 0, 0, 0.28);
+        --line: rgba(245, 245, 245, 0.18);
+        --text: #d8dbda;
+        --muted: #9fa9a5;
+        --accent: #16a073;
+        --amber: #f0b429;
+        --red: #ff6b6b;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 -apple-system,
+          system-ui,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        color: #f5f5f5;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      select,
+      button {
+        font: inherit;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: #234038;
+        color: #f5f5f5;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #09100e;
+        border: 0;
+        font-weight: 600;
+      }
+      button.danger {
+        color: var(--red);
+      }
+      button.on {
+        border-color: var(--amber);
+        color: var(--amber);
+      }
+      video {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #000;
+        border-radius: 8px;
+      }
+      pre {
+        margin: 0;
+        padding: 10px;
+        background: var(--panel);
+        border-radius: 6px;
+        font-size: 12px;
+        max-height: 240px;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .url {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: var(--muted);
+        word-break: break-all;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Test Live · test player</h1>
+      <div class="row">
+        <label
+          >Channel
+          <select id="ch"></select
+        ></label>
+        <label
+          >Format
+          <select id="fmt">
+            <option value="hls">HLS</option>
+            <option value="dash">DASH</option>
+          </select></label
+        >
+        <label
+          >Player
+          <select id="lib">
+            <option value="hlsjs">hls.js</option>
+            <option value="shaka">Shaka</option>
+            <option value="dashjs">dash.js</option>
+            <option value="native">Native (Safari)</option>
+          </select></label
+        >
+        <label id="djsvBox"
+          >dash.js
+          <select id="djsv">
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select></label
+        >
+        <button class="primary" id="load">Load</button>
+        <label
+          >Subtitles
+          <select id="subs">
+            <option value="">Off</option>
+          </select></label
+        >
+      </div>
+      <div class="row muted">
+        <label
+          title="hls.js liveDurationInfinity: true. With hls.js's default (false), Safari can end playback at an outage."
+          ><input type="checkbox" id="infinity" /> hls.js: live duration Infinity</label
+        >
+        <label title="Shaka segment prefetch for HLS. Shaka 4.16 then shows no subtitles."
+          ><input type="checkbox" id="prefetch" /> Shaka: prefetch (HLS)</label
+        >
+        <span>· switches apply on the next Load</span>
+      </div>
+      <div class="url" id="url"></div>
+      <video id="v" controls muted playsinline></video>
+      <div class="row" id="controls" hidden>
+        <button id="pc">Program change</button>
+        <button id="out">Outage on</button>
+        <button class="danger" id="end">End stream</button>
+        <button id="live">Go live again</button>
+        <span class="muted" id="hint"></span>
+      </div>
+      <div class="muted" id="remote" hidden>Live controls are on the Mac that runs Test Live.</div>
+      <pre id="state" hidden></pre>
+      <pre id="log"></pre>
+    </main>
+    <script>
+      const LIBS = {
+        hlsjs: '/player/libs/hls.min.js',
+        shaka: '/player/libs/shaka-player.compiled.js',
+        dashjs4: '/player/libs/dash4.all.min.js',
+        dashjs5: '/player/libs/dash5.all.min.js',
+      };
+      const $ = (id) => document.getElementById(id);
+      const q = new URLSearchParams(location.search);
+      const errors = [],
+        warnings = [];
+      let player = null;
+      let lastState = null;
+
+      const log = (...a) => {
+        $('log').textContent =
+          new Date().toLocaleTimeString() + '  ' + a.join(' ') + '\n' + $('log').textContent.slice(0, 6000);
+      };
+      const loadScript = (src) =>
+        new Promise((ok, err) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = ok;
+          s.onerror = () => err(new Error('cannot load ' + src));
+          document.head.appendChild(s);
+        });
+      const channel = () => $('ch').value || q.get('ch') || 'default';
+      const streamUrl = () =>
+        location.origin + '/ch/' + channel() + '/' + ($('fmt').value === 'hls' ? 'master.m3u8' : 'manifest.mpd');
+
+      // ---------- options ↔ URL (so a setup can be shared or bookmarked)
+      for (const k of ['fmt', 'lib', 'djsv']) if (q.get(k)) $(k).value = q.get(k);
+      $('infinity').checked = q.get('infinity') === '1';
+      $('prefetch').checked = q.get('prefetch') === '1';
+      function syncUrl() {
+        const u = new URLSearchParams(location.search);
+        u.set('ch', channel());
+        for (const k of ['fmt', 'lib']) u.set(k, $(k).value);
+        if ($('lib').value === 'dashjs') u.set('djsv', $('djsv').value);
+        else u.delete('djsv');
+        for (const k of ['infinity', 'prefetch']) $(k).checked ? u.set(k, '1') : u.delete(k);
+        u.delete('autoplay');
+        history.replaceState(null, '', '?' + u);
+        $('djsvBox').hidden = $('lib').value !== 'dashjs';
+        $('url').textContent = streamUrl();
+      }
+      for (const k of ['ch', 'fmt', 'lib', 'djsv', 'infinity', 'prefetch']) $(k).addEventListener('change', syncUrl);
+
+      async function loadChannels() {
+        try {
+          const list = await (await fetch('/channels.json')).json();
+          const sel = $('ch');
+          sel.innerHTML = '';
+          for (const c of list) {
+            const o = document.createElement('option');
+            o.value = c.id;
+            o.textContent = c.name + (c.status === 'live' ? '' : ' (' + c.status + ')');
+            sel.appendChild(o);
+          }
+          const want = q.get('ch');
+          if (want && !list.some((c) => c.id === want)) {
+            const o = document.createElement('option');
+            o.value = want;
+            o.textContent = want + ' (not running)';
+            sel.appendChild(o);
+          }
+          if (want) sel.value = want;
+          if (!list.length && !want) log('no channel is running: start one in Test Live');
+        } catch (e) {
+          log('cannot list channels:', e.message);
+        }
+        syncUrl();
+      }
+
+      // ---------- players
+      async function destroy() {
+        if (player && player.destroy) await player.destroy();
+        else if (player && player.reset) player.reset();
+        player = null;
+        $('v').removeAttribute('src');
+        $('v').load();
+        fillSubs([]);
+      }
+
+      async function load() {
+        await destroy();
+        syncUrl();
+        const fmt = $('fmt').value,
+          lib = $('lib').value,
+          v = $('v');
+        const url = streamUrl();
+        log('load', lib, url);
+        if (lib === 'native') {
+          v.src = url;
+          v.play().catch((e) => log('play():', e.message));
+          return;
+        }
+        if (lib === 'hlsjs') {
+          if (fmt !== 'hls') return log('hls.js plays HLS only: pick Shaka or dash.js for DASH');
+          if (!window.Hls) await loadScript(LIBS.hlsjs);
+          // MediaSource duration = Infinity for live. hls.js's default (false) uses the playlist end, and Safari then
+          // fires `ended` on ~1 in 4 outages (docs/manual-testing-results.md).
+          const infinity = $('infinity').checked;
+          player = new Hls({ liveDurationInfinity: infinity });
+          log('hls.js', Hls.version, 'liveDurationInfinity', infinity);
+          player.on(Hls.Events.ERROR, (_, d) => {
+            log('hls.js error', d.type, d.details, d.fatal ? 'FATAL' : '');
+            (d.fatal ? errors : warnings).push('hls.js ' + d.details);
+          });
+          player.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, d) =>
+            fillSubs(d.subtitleTracks.map((t, i) => ({ id: i, label: t.name + ' (' + t.lang + ')' }))),
+          );
+          player.loadSource(url);
+          player.attachMedia(v);
+          v.play().catch(() => {});
+          return;
+        }
+        if (lib === 'dashjs') {
+          if (fmt !== 'dash') return log('dash.js plays DASH only: pick hls.js or Shaka for HLS');
+          const v5 = $('djsv').value === '5';
+          // Both versions define window.dashjs: switching needs a page reload.
+          if (window.dashjs && window.__djsv !== (v5 ? 5 : 4)) {
+            const u = new URLSearchParams(location.search);
+            u.set('autoplay', '1');
+            location.search = '?' + u;
+            return;
+          }
+          if (!window.dashjs) {
+            await loadScript(v5 ? LIBS.dashjs5 : LIBS.dashjs4);
+            window.__djsv = v5 ? 5 : 4;
+          }
+          player = dashjs.MediaPlayer().create();
+          log('dash.js', player.getVersion ? player.getVersion() : window.__djsv);
+          player.on(dashjs.MediaPlayer.events.ERROR, (e) => {
+            const d = e.error || {};
+            log('dash.js error', d.code, d.message || '');
+            errors.push('dash.js ' + d.code);
+          });
+          player.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () =>
+            fillSubs(
+              (player.getTracksFor('text') || []).map((t, i) => ({
+                id: i,
+                label: ((t.labels && t.labels[0] && t.labels[0].text) || t.lang) + ' (' + t.lang + ')',
+              })),
+            ),
+          );
+          player.initialize(v, url, true);
+          return;
+        }
+        if (!window.shaka) await loadScript(LIBS.shaka);
+        shaka.polyfill.installAll();
+        player = new shaka.Player();
+        log('Shaka', shaka.Player.version);
+        await player.attach(v);
+        player.addEventListener('error', (e) => {
+          const crit = e.detail.severity === 2;
+          log('shaka error', e.detail.code, crit ? 'CRITICAL' : 'recoverable');
+          (crit ? errors : warnings).push('shaka ' + e.detail.code);
+        });
+        player.addEventListener('trackschanged', () =>
+          fillSubs(
+            player.getTextTracks().map((t) => ({ id: t.id, label: (t.label || t.language) + ' (' + t.language + ')' })),
+          ),
+        );
+        if (fmt === 'hls' && !$('prefetch').checked) {
+          // Shaka 4.16 + HLS with segment prefetch on fetches the first subtitle segment, never appends it and then
+          // stops fetching subtitles (no cues, no error). The "prefetch" switch reproduces it.
+          player.configure('streaming.segmentPrefetchLimit', 0);
+        }
+        try {
+          await player.load(url);
+          v.play().catch(() => {});
+        } catch (e) {
+          log('shaka load failed', e.code);
+          errors.push('shaka load ' + e.code);
+        }
+      }
+
+      function fillSubs(tracks) {
+        const sel = $('subs');
+        sel.innerHTML = '<option value="">Off</option>';
+        for (const t of tracks) {
+          const o = document.createElement('option');
+          o.value = t.id;
+          o.textContent = t.label;
+          sel.appendChild(o);
+        }
+        if (tracks.length) log('subtitle tracks:', tracks.map((t) => t.label).join(', '));
+      }
+      $('subs').onchange = () => {
+        const val = $('subs').value;
+        if (player && window.Hls && player instanceof Hls) {
+          player.subtitleTrack = val === '' ? -1 : Number(val);
+          player.subtitleDisplay = val !== '';
+        } else if (player && player.selectTextTrack) {
+          if (val === '') player.setTextTrackVisibility(false);
+          else {
+            player.selectTextTrack(player.getTextTracks().find((t) => String(t.id) === val));
+            player.setTextTrackVisibility(true);
+          }
+        } else if (player && player.setTextTrack) {
+          player.setTextTrack(val === '' ? -1 : Number(val));
+        } else {
+          // Native: the video element's own text tracks.
+          [...$('v').textTracks].forEach((t, i) => (t.mode = String(i) === val ? 'showing' : 'disabled'));
+        }
+      };
+      $('v').textTracks.addEventListener?.('addtrack', () => {
+        if ($('lib').value === 'native')
+          fillSubs([...$('v').textTracks].map((t, i) => ({ id: i, label: t.label + ' (' + t.language + ')' })));
+      });
+
+      // ---------- live controls (this Mac only: the API answers 403 elsewhere)
+      const ACTIONS = { pc: 'program-change', out: 'outage', end: 'end', live: 'go-live' };
+      async function post(action) {
+        const r = await fetch('/api/ch/' + channel() + '/' + action, { method: 'POST' });
+        const body = await r.json().catch(() => ({}));
+        log(
+          action,
+          '→',
+          r.status,
+          body.ok ? (body.events || []).map((e) => e.type + '@' + e.seg).join(' ') : body.error,
+        );
+        if (body.state) showState(body.state);
+        if (action === 'go-live' && body.ok) {
+          $('hint').textContent = 'Players need to reload after Go live again: press Load.';
+          setTimeout(() => ($('hint').textContent = ''), 30000);
+        }
+      }
+      for (const [id, action] of Object.entries(ACTIONS)) $(id).onclick = () => post(action);
+
+      function showState(s) {
+        lastState = s;
+        const allowed = new Set(s.allowedActions);
+        $('pc').disabled = !allowed.has('programChange');
+        $('out').disabled = !allowed.has('outageStart') && !allowed.has('outageEnd');
+        $('out').textContent = s.status === 'outage' ? 'Outage off' : 'Outage on';
+        $('out').classList.toggle('on', s.status === 'outage');
+        $('end').disabled = !allowed.has('end');
+        $('live').disabled = !allowed.has('goLive');
+        $('state').textContent =
+          `${s.name}: ${s.status}${s.onAir !== s.status ? ' (on air: ' + s.onAir + ')' : ''} · Program ${s.program.number} · ` +
+          `live edge #${s.liveEdge}, window from #${s.windowStart} · players ${s.players}\n` +
+          `events: ${s.events.map((e) => e.type + '@' + e.seg).join('  ') || 'none'}`;
+      }
+      async function pollState() {
+        try {
+          const r = await fetch('/api/ch/' + channel() + '/state');
+          if (r.status === 403) {
+            $('controls').hidden = $('state').hidden = true;
+            $('remote').hidden = false;
+            return false;
+          }
+          $('controls').hidden = $('state').hidden = !r.ok;
+          if (r.ok) showState(await r.json());
+        } catch {
+          // Server gone: keep the last state.
+        }
+        return true;
+      }
+
+      // ---------- media element events: tell a stall (waiting/stalled) from an end (ended → pause)
+      window.addEventListener('error', (e) => errors.push(String(e.message)));
+      $('v').addEventListener('error', () =>
+        errors.push('video element error ' + ($('v').error && $('v').error.message)),
+      );
+      for (const ev of ['ended', 'pause', 'waiting', 'stalled', 'playing'])
+        $('v').addEventListener(ev, () => {
+          const v = $('v'),
+            b = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : NaN;
+          log('video', ev, `t=${v.currentTime.toFixed(2)} bufEnd=${b.toFixed(2)} dur=${v.duration}`);
+        });
+
+      $('load').onclick = () => load().catch((e) => log('load failed:', e.message));
+      $('djsvBox').hidden = true;
+      loadChannels().then(async () => {
+        if (await pollState()) setInterval(pollState, 1000);
+        if (!q.get('autoplay')) return;
+        await load().catch((e) => {
+          errors.push('load failed: ' + e);
+          log('load failed:', e.message);
+        });
+        if (!q.get('sub')) return;
+        const pick = () => {
+          const opt = [...$('subs').options].find((o) => o.textContent.includes('(' + q.get('sub') + ')'));
+          if (!opt) return setTimeout(pick, 500);
+          $('subs').value = opt.value;
+          $('subs').onchange();
+        };
+        pick();
+      });
+
+      // ---------- automation (tests/integration/browser-check.ts)
+      window.__report = () => {
+        const v = $('v');
+        const cues = [];
+        for (const t of v.textTracks)
+          if (t.mode === 'showing' && t.activeCues) for (const c of t.activeCues) cues.push(c.text);
+        const resources = performance.getEntriesByType('resource').map((e) => e.name);
+        return {
+          currentTime: v.currentTime,
+          paused: v.paused,
+          readyState: v.readyState,
+          videoHeight: v.videoHeight,
+          seekable: v.seekable.length ? [v.seekable.start(0), v.seekable.end(v.seekable.length - 1)] : null,
+          subtitleLabels: [...$('subs').options].map((o) => o.textContent),
+          textTracks: [...v.textTracks].map(
+            (t) => t.label + '/' + t.language + '/' + t.mode + '/' + (t.cues ? t.cues.length : '-'),
+          ),
+          buffered: [...Array(v.buffered.length).keys()].map(
+            (i) => v.buffered.start(i).toFixed(2) + '–' + v.buffered.end(i).toFixed(2),
+          ),
+          subtitleRequests: resources
+            .filter((n) => /\/sub_/.test(n))
+            .map((n) => n.split('/').slice(-2).join('/'))
+            .slice(-3),
+          foreignRequests: resources.filter((n) => !n.startsWith(location.origin)),
+          controlsVisible: !$('controls').hidden,
+          activeCues: cues,
+          log: $('log').textContent.split('\n').slice(0, 8),
+          errors,
+          warnings: [...new Set(warnings)],
+        };
+      };
+    </script>
+  </body>
+</html>
