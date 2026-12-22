@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Live POC player</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.45 -apple-system, system-ui, sans-serif; background: #0F1F19; color: #D8DBDA; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
+  h1 { margin: 0; font-size: 20px; color: #F5F5F5; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, button { font: inherit; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid rgba(245,245,245,.18); background: #234038; color: #F5F5F5; cursor: pointer; }
+  button.primary { background: #16A073; color: #09100E; border: 0; font-weight: 600; }
+  button.danger { color: #FF6B6B; }
+  video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; }
+  pre { margin: 0; padding: 10px; background: rgba(0,0,0,.3); border-radius: 6px; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+  .muted { color: #9FA9A5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Test Live POC</h1>
+  <div class="row">
+    <label>Format <select id="fmt"><option value="hls">HLS</option><option value="dash">DASH</option></select></label>
+    <label>Player <select id="lib"><option value="hlsjs">hls.js</option><option value="shaka">Shaka</option><option value="native">Native (Safari)</option></select></label>
+    <button class="primary" id="load">Load</button>
+    <label>Subtitles <select id="subs"><option value="">Off</option></select></label>
+  </div>
+  <video id="v" controls muted playsinline></video>
+  <div class="row">
+    <button id="pc">Program change</button>
+    <button id="out">Outage on/off</button>
+    <button class="danger" id="end">End stream</button>
+    <button id="live">Go live again</button>
+    <span class="muted" id="lat"></span>
+  </div>
+  <pre id="state"></pre>
+  <pre id="log"></pre>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const base = location.origin + '/ch/default/';
+let player = null;
+const log = (...a) => { $('log').textContent = new Date().toLocaleTimeString() + '  ' + a.join(' ') + '\n' + $('log').textContent.slice(0, 4000); };
+const loadScript = (src) => new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = err; document.head.appendChild(s); });
+
+async function destroy() {
+  if (player?.destroy) await player.destroy();
+  player = null; $('v').removeAttribute('src'); $('v').load();
+}
+
+async function load() {
+  await destroy();
+  const fmt = $('fmt').value, lib = $('lib').value, v = $('v');
+  const url = base + (fmt === 'hls' ? 'master.m3u8' : 'manifest.mpd');
+  log('load', lib, url);
+  if (lib === 'native') { v.src = url; v.play(); return; }
+  if (lib === 'hlsjs') {
+    if (fmt !== 'hls') return log('hls.js only plays HLS — pick Shaka for DASH');
+    if (!window.Hls) await loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js');
+    player = new Hls({ debug: false });
+    player.on(Hls.Events.ERROR, (_, d) => { log('hls.js error', d.type, d.details, d.fatal ? 'FATAL' : ''); if (d.fatal) errors.push('hls.js ' + d.details); });
+    player.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, d) => fillSubs(d.subtitleTracks.map((t, i) => ({ id: i, label: t.name + ' (' + t.lang + ')' }))));
+    player.loadSource(url); player.attachMedia(v); v.play();
+    return;
+  }
+  if (!window.shaka) await loadScript('https://cdn.jsdelivr.net/npm/shaka-player@4/dist/shaka-player.compiled.js');
+  shaka.polyfill.installAll();
+  player = new shaka.Player();
+  await player.attach(v);
+  player.addEventListener('error', (e) => { log('shaka error', e.detail.code, JSON.stringify(e.detail.data).slice(0, 200)); errors.push('shaka ' + e.detail.code); });
+  player.addEventListener('trackschanged', () => fillSubs(player.getTextTracks().map((t) => ({ id: t.id, label: (t.label || t.language) + ' (' + t.language + ')' }))));
+  try { await player.load(url); v.play(); } catch (e) { log('shaka load failed', e.code, e.message || ''); }
+}
+
+function fillSubs(tracks) {
+  const sel = $('subs'); sel.innerHTML = '<option value="">Off</option>';
+  for (const t of tracks) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.label; sel.appendChild(o); }
+  log('subtitle tracks:', tracks.map((t) => t.label).join(', ') || 'none');
+}
+$('subs').onchange = () => {
+  const val = $('subs').value;
+  if (player && window.Hls && player instanceof Hls) { player.subtitleTrack = val === '' ? -1 : Number(val); player.subtitleDisplay = val !== ''; }
+  else if (player && player.selectTextTrack) {
+    if (val === '') player.setTextTrackVisibility(false);
+    else { player.selectTextTrack(player.getTextTracks().find((t) => String(t.id) === val)); player.setTextTrackVisibility(true); }
+  } else for (const t of $('v').textTracks) t.mode = 'disabled';
+};
+
+const post = async (p) => { const r = await fetch('/api/' + p, { method: 'POST' }); log(p, '→', await r.text()); };
+$('pc').onclick = () => post('program-change');
+$('out').onclick = () => post('outage');
+$('end').onclick = () => post('end');
+$('live').onclick = () => post('go-live');
+$('load').onclick = load;
+
+// Automation hooks: /player.html?fmt=dash&lib=shaka&sub=hu&autoplay=1
+const errors = [];
+const q = new URLSearchParams(location.search);
+if (q.get('fmt')) $('fmt').value = q.get('fmt');
+if (q.get('lib')) $('lib').value = q.get('lib');
+const _log = log;
+window.addEventListener('error', (e) => errors.push(String(e.message)));
+$('v').addEventListener('error', () => errors.push('video element error ' + ($('v').error && $('v').error.message)));
+if (q.get('autoplay')) load().then(() => {
+  if (!q.get('sub')) return;
+  const pick = () => {
+    const opt = [...$('subs').options].find((o) => o.textContent.includes('(' + q.get('sub') + ')'));
+    if (!opt) return setTimeout(pick, 500);
+    $('subs').value = opt.value; $('subs').onchange();
+  };
+  pick();
+});
+window.__report = () => {
+  const v = $('v');
+  const cues = [];
+  for (const t of v.textTracks) if (t.mode === 'showing' && t.activeCues) for (const c of t.activeCues) cues.push(c.text);
+  return { currentTime: v.currentTime, paused: v.paused, readyState: v.readyState, videoHeight: v.videoHeight,
+    seekable: v.seekable.length ? [v.seekable.start(0), v.seekable.end(v.seekable.length - 1)] : null,
+    behindLive: v.seekable.length ? v.seekable.end(v.seekable.length - 1) - v.currentTime : null,
+    textTracks: [...v.textTracks].map((t) => t.label + '/' + t.language + '/' + t.mode), activeCues: cues,
+    log: $('log').textContent.split('\n').slice(0, 8), errors };
+};
+
+setInterval(async () => {
+  const s = await (await fetch('/api/state')).json();
+  const st = await (await fetch('/api/stats')).json();
+  $('state').textContent = `live edge #${s.liveEdge}  window from #${s.windowStart}  committed #${s.maxCommitted}  outage=${s.outage} ended=${s.ended}\n` +
+    `Program ${s.program.number} (since #${s.program.startSeg})\nrenders: ${st.renders}  avg ${st.avgMs} ms  max ${st.maxMs} ms  ffmpeg cpu avg ${st.avgCpuMs} ms  cache ${st.cacheMB} MB\n` +
+    `events: ${s.events.map((e) => e.type + '@' + e.seg + (e.program ? '(P' + e.program + ')' : '')).join('  ')}`;
+  const v = $('v');
+  if (v.seekable && v.seekable.length) $('lat').textContent = `behind live edge: ${(v.seekable.end(v.seekable.length - 1) - v.currentTime).toFixed(1)} s`;
+}, 1000);
+</script>
+</body>
+</html>

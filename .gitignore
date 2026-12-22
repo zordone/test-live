@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Build output
+dist/
+out/
+
+# Local certificates and secrets (never commit)
+*.pem
+*.key
+.env*

@@ -1,0 +1,12 @@
+{
+  "name": "test-live-poc",
+  "private": true,
+  "type": "module",
+  "description": "Proof of concept: JIT live stream engine (HLS + DASH from shared CMAF segments)",
+  "scripts": {
+    "start": "node src/server.ts",
+    "start:nodvr": "DVR=off node src/server.ts",
+    "verify": "node scripts/verify.ts"
+  },
+  "engines": { "node": ">=24" }
+}
