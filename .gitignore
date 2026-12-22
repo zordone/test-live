@@ -20,3 +20,5 @@ out/
 
 # Bundled binaries fetched at dev/build time (FFmpeg, ffprobe, mkcert)
 vendor/
+**/.yarn/install-state.gz
+.pnp.*

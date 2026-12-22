@@ -1,4 +1,4 @@
-// Automated checks against a running POC server (npm start in another terminal).
+// Automated checks against a running POC server (yarn start in another terminal).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -9,7 +9,7 @@ What the automated checks can't cover: real Safari, real phones, subtitles by ey
 3. Start the POC so other devices can reach it:
    ```bash
    cd poc
-   npm run start:lan
+   yarn start:lan
    ```
    When macOS asks whether **node** may accept incoming connections, click **Allow**.
 4. Find the Mac's addresses (the server log also prints them):

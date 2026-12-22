@@ -8,9 +8,9 @@ No dependencies: Node ≥ 24 runs the TypeScript directly (type stripping). FFmp
 
 ```bash
 cd poc
-npm start                 # DVR on (30 min window), http://127.0.0.1:8080
-npm run start:nodvr       # DVR off (60 s window)
-npm run start:lan         # listen on all interfaces (HOST=0.0.0.0) for phones/tablets on the same network
+yarn start          # DVR on (30 min window), http://127.0.0.1:8080
+yarn start:nodvr    # DVR off (60 s window)
+yarn start:lan      # listen on all interfaces (HOST=0.0.0.0) for phones/tablets on the same network
 ```
 
 - Test player: http://127.0.0.1:8080/player.html (hls.js / Shaka / dash.js from the jsDelivr CDN, or native Safari HLS; controls for program change, outage on/off, end, go live again)
@@ -21,7 +21,7 @@ npm run start:lan         # listen on all interfaces (HOST=0.0.0.0) for phones/t
 
 ### On a phone (LAN)
 
-`npm run start:lan` prints extra URLs: `http://<hostname>.local:8080/…` and `http://<en0 IP>:8080/…`. Open the player URL on the phone; it must be on the same Wi-Fi.
+`yarn start:lan` prints extra URLs: `http://<hostname>.local:8080/…` and `http://<en0 IP>:8080/…`. Open the player URL on the phone; it must be on the same Wi-Fi.
 - iPhone/iPad: Safari → player → Format HLS, Player **Native (Safari)** (or hls.js/Shaka). Or paste the HLS URL into Safari directly.
 - Android: Chrome → player → hls.js (HLS) or Shaka / dash.js (DASH).
 - The phone needs internet for the player libraries (CDN). Manifests use relative URLs; the DASH UTCTiming URL follows the request's Host header, so they work under any hostname/IP.
@@ -33,8 +33,8 @@ Env: `HOST` (default `127.0.0.1`; `0.0.0.0` = LAN), `PORT`, `DVR=off`, `HLS_GAPS
 ## Checks (with the server running)
 
 ```bash
-npm run verify                          # manifests, init stability, tfdt/PTS continuity, audio, subtitles, 404/410, events
-npm run browser-check                   # all scenarios in local headless Chrome (hls.js, Shaka, dash.js 4/5), ~20 min; CASE_TIMEOUT=<s> per scenario (default 180)
+yarn verify                          # manifests, init stability, tfdt/PTS continuity, audio, subtitles, 404/410, events
+yarn browser-check                   # all scenarios in local headless Chrome (hls.js, Shaka, dash.js 4/5), ~20 min; CASE_TIMEOUT=<s> per scenario (default 180)
 node scripts/browser-check.ts basic     # each player plays live with subtitles
 node scripts/browser-check.ts outage    # outage starts mid-playback, then ends → player must return to live
 node scripts/browser-check.ts join      # join during an outage; join with a gap at the live edge; DVR seek across a gap
@@ -45,7 +45,7 @@ ONLY=Shaka node scripts/browser-check.ts outage   # filter cases by name
 
 ## Manual test checklist (phones, Safari, by eye/ear)
 
-Start with `npm run start:lan`, open the printed `…/player.html` URL on each device. For each device/player: Load, wait ~20 s, then:
+Start with `yarn start:lan`, open the printed `…/player.html` URL on each device. For each device/player: Load, wait ~20 s, then:
 
 1. **Plays live**: video moves, clock overlay matches the Mac's clock within ~20–30 s (the live delay), 720p/360p label visible.
 2. **Subtitles**: pick English, then Magyar → `[EN] hh:mm:ss · Program N` / `[HU] …` cues, one per second, in sync with the burned-in clock.

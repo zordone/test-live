@@ -50,7 +50,7 @@ export const AAC_FRAME = 1024;
 export const TEXT_TIMESCALE = 1000;
 
 export const PORT = Number(process.env.PORT ?? 8080);
-/** Listen address. Default: this Mac only. HOST=0.0.0.0 (npm run start:lan) makes it reachable from phones on the LAN. */
+/** Listen address. Default: this Mac only. HOST=0.0.0.0 (yarn start:lan) makes it reachable from phones on the LAN. */
 export const HOST = process.env.HOST ?? '127.0.0.1';
 
 const ffDir = '/Users/zord/Development/ffmpeg';
