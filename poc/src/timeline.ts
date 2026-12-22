@@ -2,7 +2,7 @@
 import { channel, epochMs, windowSegments } from './config.ts';
 
 export type EventType = 'programChange' | 'outageStart' | 'outageEnd' | 'end' | 'goLive';
-export interface TimelineEvent { type: EventType; seg: number; at: string; program?: number; autoFrom?: number }
+export interface TimelineEvent { type: EventType; seg: number; at: string; program?: number }
 
 export interface ProgramInfo { number: number; startSeg: number; elapsed: number; total: number; nextChangeSeg: number }
 
@@ -16,9 +16,8 @@ export class Timeline {
 
   constructor(now = Date.now()) {
     this.startSeg = this.currentSeg(now);
-    // Before-start content: one long program that already covers the whole DVR window.
-    // Its nominal clock starts at app start, so it runs until one nominal length after start.
-    this.events.push({ type: 'programChange', seg: this.startSeg - windowSegments(), at: new Date(now).toISOString(), program: 1, autoFrom: this.startSeg });
+    // No start-up event: until the first manual change, programs are fixed 15 min slots aligned to the epoch
+    // (UTC midnight), so the DVR history before start-up looks exactly like the time after it.
   }
 
   /** Segment currently being "produced" (not yet complete). */
@@ -49,6 +48,21 @@ export class Timeline {
     return ![...this.outages(), ...this.endings()].some((i) => n >= i.from && n < i.to);
   }
 
+  /** Merged runs of missing segments (outages and ended periods), sorted. */
+  missingRuns() {
+    const all = [...this.outages(), ...this.endings()].sort((x, y) => x.from - y.from);
+    const out: { from: number; to: number }[] = [];
+    for (const i of all) {
+      const last = out.at(-1);
+      if (last && i.from <= last.to) last.to = Math.max(last.to, i.to); else out.push({ ...i });
+    }
+    return out;
+  }
+  /** How many segment indices < n do not exist (deterministic: only past gaps count). */
+  missingBefore(n: number) { return this.missingRuns().reduce((acc, r) => acc + Math.max(0, Math.min(r.to, n) - r.from), 0); }
+  /** How many complete gaps end at or before n (= HLS discontinuities before segment n). */
+  gapsBefore(n: number) { return this.missingRuns().filter((r) => r.to <= n).length; }
+
   isOutage(now = Date.now()) { const o = this.outages().at(-1); return !!o && o.to === Infinity && this.currentSeg(now) >= o.from; }
   isEnded(now = Date.now()) { const e = this.endings().at(-1); return !!e && e.to === Infinity && this.currentSeg(now) >= e.from; }
 
@@ -65,16 +79,21 @@ export class Timeline {
   /** First segment still inside the time-shift window (segments before it return 410). */
   windowStart(now = Date.now()) { return this.liveEdge(now) - windowSegments() + 1; }
 
+  /**
+   * Programs are always `programNominal` (15 min) long and auto-advance. Before any manual change they are slots
+   * aligned to the epoch, numbered by their slot of the UTC day (1–96; negative segments = the previous day).
+   * A manual change starts a new program at that boundary (number + 1) and auto-advance continues from there.
+   */
   program(n: number): ProgramInfo {
     const nominalSegs = channel.programNominal / channel.segDur;
-    let base = this.events[0];
+    let base: TimelineEvent | null = null;
     for (const e of this.events) if (e.type === 'programChange' && e.seg <= n) base = e;
-    const from = base.autoFrom ?? base.seg;
-    const k = Math.max(0, Math.floor((n - from) / nominalSegs)); // auto-advance at nominal end
-    const startSeg = k === 0 ? base.seg : from + k * nominalSegs;
-    const nextChangeSeg = from + (k + 1) * nominalSegs;
-    // The before-start program is longer than nominal: its total is its real planned length.
-    return { number: base.program! + k, startSeg, elapsed: (n - startSeg) * channel.segDur, total: (nextChangeSeg - startSeg) * channel.segDur, nextChangeSeg };
+    const from = base ? base.seg : 0;
+    const k = Math.floor((n - from) / nominalSegs);
+    const startSeg = from + k * nominalSegs;
+    const perDay = Math.round(86400 / channel.programNominal);
+    const number = base ? base.program! + k : (((k % perDay) + perDay) % perDay) + 1;
+    return { number, startSeg, elapsed: (n - startSeg) * channel.segDur, total: channel.programNominal, nextChangeSeg: startSeg + nominalSegs };
   }
 
   add(type: EventType, now = Date.now()): TimelineEvent | { error: string } {

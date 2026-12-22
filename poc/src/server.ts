@@ -2,10 +2,11 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { CACHE_BYTES, HOST, PORT, channel, windowSegments } from './config.ts';
+import os from 'node:os';
+import { AAC_FRAME, AUDIO_RATE, CACHE_BYTES, HOST, PORT, channel, windowSegments } from './config.ts';
 import { Timeline } from './timeline.ts';
-import { audio, codecOfInit, prepareAudio, prepareVideoInit, renderAudio, renderVideo, renderVtt, renderWvtt, stats, videoInit, wvttInitFor } from './render.ts';
-import { dashMpd, hlsMaster, hlsMedia } from './manifests.ts';
+import { audio, audioFrameRange, codecOfInit, prepareAudio, prepareVideoInit, renderAudio, renderVideo, renderVtt, renderWvtt, stats, videoInit, wvttInitFor } from './render.ts';
+import { DASH_GAPS, HLS_GAPS, dashMpd, hlsMaster, hlsMedia } from './manifests.ts';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const tl = new Timeline();
@@ -63,6 +64,23 @@ function segmentStatus(n: number): number {
   return 200;
 }
 
+/**
+ * DASH $Time$ URLs (`<track>/t<time>.m4s`) are aliases of the segment-number URLs HLS uses: same cache entry, same bytes.
+ * Returns the segment number, or null if the time is not a segment start of that track.
+ */
+function segmentFromTime(id: string, t: number): number | null {
+  if (channel.renditions.some((r) => r.id === id)) { const d = channel.segDur * 90000; return t % d === 0 ? t / d : null; }
+  if (id.startsWith('sub_')) { const d = channel.segDur * 1000; return t % d === 0 ? t / d : null; }
+  if (id === 'audio') {
+    if (t % AAC_FRAME) return null;
+    const guess = Math.floor(t / (channel.segDur * AUDIO_RATE));
+    for (const n of [guess, guess + 1, guess - 1]) if (audioFrameRange(n).first * AAC_FRAME === t) return n;
+  }
+  return null;
+}
+
+const segErrors = { 404: 0, 410: 0 } as Record<number, number>;
+
 const codecs = () => Object.fromEntries(channel.renditions.map((r) => [r.id, codecOfInit(videoInit[r.id])]));
 
 const server = http.createServer(async (req, res) => {
@@ -82,17 +100,22 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/stats') {
       const v = stats.video;
       return send(res, 200, JSON.stringify({ renders: v.count, avgMs: v.count ? +(v.totalMs / v.count).toFixed(1) : 0, maxMs: +v.maxMs.toFixed(1), avgCpuMs: v.count ? +(v.cpuMs / v.count).toFixed(1) : 0,
-        byRendition: Object.fromEntries(Object.entries(v.byRendition).map(([k, x]) => [k, +(x.totalMs / x.count).toFixed(1)])), cacheEntries: cache.size, cacheMB: +(cacheBytes / 1048576).toFixed(1) }, null, 2), TYPES.json);
+        byRendition: Object.fromEntries(Object.entries(v.byRendition).map(([k, x]) => [k, +(x.totalMs / x.count).toFixed(1)])), segment404: segErrors[404], segment410: segErrors[410], cacheEntries: cache.size, cacheMB: +(cacheBytes / 1048576).toFixed(1) }, null, 2), TYPES.json);
     }
     if (p === '/time') return send(res, 200, new Date().toISOString(), 'text/plain');
     if (p === '/' || p === '/player.html') return send(res, 200, await fs.readFile(path.join(PUBLIC, 'player.html')), TYPES.html);
 
     const m = /^\/ch\/default\/(.+)$/.exec(p);
     if (!m) return send(res, 404, 'not found');
-    const f = m[1];
+    let f = m[1];
     if (f === 'master.m3u8') return send(res, 200, hlsMaster(codecs()), TYPES.m3u8);
     if (f === 'manifest.mpd') return send(res, 200, dashMpd(tl, codecs(), `http://${req.headers.host}/time`), TYPES.mpd);
     let mm: RegExpExecArray | null;
+    if ((mm = /^([\w]+)\/t(\d+)\.m4s$/.exec(f))) {
+      const n = segmentFromTime(mm[1], Number(mm[2]));
+      if (n === null) return send(res, 404, 'not a segment start');
+      f = `${mm[1]}/${n}.m4s`;
+    }
     if ((mm = /^([\w]+)\.m3u8$/.exec(f))) {
       const id = mm[1];
       if (channel.renditions.some((r) => r.id === id)) { lastRequested.set(id, Date.now()); return send(res, 200, hlsMedia(tl, { kind: 'video', id }), TYPES.m3u8); }
@@ -113,6 +136,7 @@ const server = http.createServer(async (req, res) => {
       const [, id, ns, ext] = mm;
       const n = Number(ns);
       const status = segmentStatus(n);
+      if (status !== 200) segErrors[status]++;
       if (status !== 200) return send(res, status, status === 410 ? 'gone (outside time-shift window)' : 'not available');
       const rend = channel.renditions.find((r) => r.id === id);
       const sub = channel.subtitleLangs.find((s) => `sub_${s.code}` === id);
@@ -146,9 +170,26 @@ const a = await prepareAudio();
 console.log(`[audio] loop of ${a.loopFrames} AAC frames (${a.loopSec}s) from ${a.totalEncodedFrames} encoded frames`);
 await prepareVideoInit(tl);
 console.log('[video] init segments ready:', codecs());
+/** Base URLs to print: localhost, plus <hostname>.local and the en0 (Wi-Fi/Ethernet) IPv4 when listening on all interfaces. */
+function baseUrls() {
+  const local = HOST === '0.0.0.0' || HOST === '::' ? '127.0.0.1' : HOST;
+  const urls = [`http://${local}:${PORT}`];
+  if (HOST === '0.0.0.0' || HOST === '::') {
+    const host = os.hostname().replace(/\.local$/, '');
+    urls.push(`http://${host}.local:${PORT}`);
+    const en0 = os.networkInterfaces().en0?.find((i) => i.family === 'IPv4' && !i.internal);
+    if (en0) urls.push(`http://${en0.address}:${PORT}`);
+  }
+  return urls;
+}
+
 server.listen(PORT, HOST, () => {
-  console.log(`Test Live POC on http://${HOST}:${PORT}/player.html`);
-  console.log(`  HLS  http://${HOST}:${PORT}/ch/default/master.m3u8`);
-  console.log(`  DASH http://${HOST}:${PORT}/ch/default/manifest.mpd`);
-  console.log(`  DVR ${channel.dvr ? 'on' : 'off'} (${windowSegments()} segments), program nominal ${channel.programNominal}s`);
+  const urls = baseUrls();
+  console.log(`Test Live POC listening on ${HOST}:${PORT}${urls.length > 1 ? ' (LAN access ON — anyone on this network can reach it)' : ' (this Mac only)'}`);
+  for (const u of urls) {
+    console.log(`  Player ${u}/player.html`);
+    console.log(`  HLS    ${u}/ch/default/master.m3u8`);
+    console.log(`  DASH   ${u}/ch/default/manifest.mpd`);
+  }
+  console.log(`  DVR ${channel.dvr ? 'on' : 'off'} (${windowSegments()} segments), program nominal ${channel.programNominal}s, HLS gaps: ${HLS_GAPS}, DASH gaps: ${DASH_GAPS}`);
 });

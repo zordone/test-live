@@ -1,0 +1,53 @@
+# Manual testing: POC on Safari, iPhone and Android
+
+What the automated checks can't cover: real Safari, real phones, subtitles by eye, A/V sync by ear.
+
+## Before you start
+
+1. ~~Wait for POC round 2~~ (done).
+2. Put the Mac and the phones on the **same Wi-Fi**. The phones also need internet, because the test page loads hls.js / Shaka from a CDN.
+3. Start the POC so other devices can reach it:
+   ```bash
+   cd poc
+   npm run start:lan
+   ```
+   When macOS asks whether **node** may accept incoming connections, click **Allow**.
+4. Find the Mac's addresses (the server log also prints them):
+   ```bash
+   scutil --get LocalHostName    # → <name>, use http://<name>.local:8080
+   ipconfig getifaddr en0        # → IP, use http://<ip>:8080 (more reliable on Android)
+   ```
+5. Test page: `http://<address>:8080/player.html`. Pick a **Format** and **Player**, press **Load**. The buttons below the video trigger the live controls, and the log area shows player errors.
+
+The POC is plain HTTP. That's fine here (no DRM); HTTPS comes with the real app.
+
+## What to check (each device / player combination)
+
+| # | Check | Expected |
+|---|---|---|
+| 1 | **Starts playing** | Within a few seconds. On iPhone, tap play (sound needs a tap). |
+| 2 | **Latency** | The burned-in clock is ~15–20 s behind the Mac's clock. |
+| 3 | **Overlay** | Clock, rendition label (720p / 360p), `Program N`, `mm:ss / 15:00`, next change time, progress bar. |
+| 4 | **Subtitles** | Pick English / Hungarian in the page's Subtitles menu (or the CC button in native players). Cues like `[EN] 14:32:07 · Program 3` follow the clock. |
+| 5 | **Program change** | Press **Program change**. After ~6–20 s the background color switches, the program number increases, and a **quiet beep** plays at the same moment (A/V sync). |
+| 6 | **DVR** | Drag the scrubber back ~10 min: older content plays (older clock); jumping back to live works. |
+| 7 | **Outage** | Press **Outage on/off** once: after ~10–20 s the player stalls or shows buffering. Press it again: playback resumes after a few seconds, with a jump in the clock (the gap). |
+| 8 | **End / Go live again** | **End stream**: the player reaches the end and stops. **Go live again**: note whether it continues by itself or needs **Load** again. |
+
+## Device / player matrix
+
+| Device | Format + player | Why |
+|---|---|---|
+| Mac Safari | HLS + **Native (Safari)** | Safari's own HLS engine (same as iPhone) |
+| Mac Safari | HLS + hls.js, DASH + Shaka | Safari's MSE path |
+| iPhone Safari | HLS + **Native (Safari)** | The most important iOS case |
+| iPhone Safari | Open `http://<address>:8080/ch/default/master.m3u8` directly | Native fullscreen player, CC menu for subtitles |
+| iPhone Safari | DASH + Shaka | Works only with ManagedMediaSource (iOS 17.1+); note the result |
+| Android Chrome | DASH + Shaka, HLS + hls.js | Typical Android web path |
+| Android Chrome | DASH + dash.js | Optional |
+
+Mac Chrome with hls.js / Shaka is already covered by the automated headless check.
+
+## Reporting back
+
+For each row, a quick ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area (or a screenshot of the video).

@@ -20,6 +20,19 @@ async function get(url: string): Promise<{ status: number; body: Buffer; headers
 const text = async (u: string) => (await get(u)).body.toString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Expand the first SegmentTimeline of an AdaptationSet (by contentType) into segment start times. */
+function mpdTimes(mpd: string, contentType = 'video'): number[] {
+  const as = mpd.split('<AdaptationSet').find((x) => x.includes(`contentType="${contentType}"`)) ?? '';
+  const tl = /<SegmentTimeline>(.*?)<\/SegmentTimeline>/.exec(as)?.[1] ?? '';
+  const out: number[] = [];
+  let t = 0;
+  for (const m of tl.matchAll(/<S( t="(\d+)")? d="(\d+)"( r="(\d+)")?\/>/g)) {
+    if (m[2]) t = Number(m[2]);
+    for (let i = 0; i <= Number(m[5] ?? 0); i++) { out.push(t); t += Number(m[3]); }
+  }
+  return out;
+}
+
 const state = async () => JSON.parse(await text(`${BASE}/api/state`));
 let s = await state();
 const edge: number = s.liveEdge;
@@ -33,6 +46,29 @@ ok(seqs.at(-1) === edge, `last listed segment == live edge (${seqs.at(-1)} vs ${
 const mpd = await text(`${CH}/manifest.mpd`);
 ok(/type="dynamic"/.test(mpd) && /timeShiftBufferDepth="PT1800S"/.test(mpd) && /minimumUpdatePeriod="PT6S"/.test(mpd), 'MPD is dynamic, 30 min timeshift, MUP = segment duration');
 ok(/http-xsdate:2014" value="http:\/\/[^"]+\/time"/.test(mpd), 'MPD has UTCTiming http-xsdate → /time');
+{
+  const vt = mpdTimes(mpd).map((t) => t / 540000);
+  ok((mpd.match(/<Period/g) ?? []).length === 1 && /media="\$RepresentationID\$\/t\$Time\$\.m4s"/.test(mpd) && (mpd.match(/<SegmentTimeline>/g) ?? []).length === 4,
+    'MPD: one Period, SegmentTemplate + SegmentTimeline with $Time$ addressing for all 4 adaptation sets');
+  ok(vt.length === 300 && vt.at(-1) === edge, `MPD video timeline lists 300 segments ending at the live edge (#${vt[0]}…#${vt.at(-1)})`);
+  const at = mpdTimes(mpd, 'audio');
+  ok(at.length === 300, `MPD audio timeline lists 300 segments (${at.length})`);
+  const same = async (a: string, b: string) => (await get(a)).body.equals((await get(b)).body);
+  const audioT = at.at(-1)!;
+  ok(await same(`${CH}/720p/${edge}.m4s`, `${CH}/720p/t${edge * 540000}.m4s`) && await same(`${CH}/audio/${edge}.m4s`, `${CH}/audio/t${audioT}.m4s`) && await same(`${CH}/sub_en/${edge}.m4s`, `${CH}/sub_en/t${edge * 6000}.m4s`),
+    `DASH $Time$ URLs are aliases of the HLS segment-number URLs (same bytes for video, audio t=${audioT}, subtitles)`);
+  ok((await get(`${CH}/720p/t${edge * 540000 + 1}.m4s`)).status === 404, '$Time$ that is not a segment start → 404');
+}
+
+// --- programs: fixed 15 min slots aligned to the epoch, also in the DVR history before start-up
+{
+  const p = s.program;
+  ok(p.total === 900 && p.startSeg % 150 === 0 && p.number === ((p.startSeg / 150) % 96) + 1, `current program ${p.number}: 15:00 slot from #${p.startSeg} (epoch-aligned)`);
+  const old = s.windowStart + 2;
+  const vttOld = await text(`${CH}/sub_en/${old}.vtt`);
+  const expect = (Math.floor(old / 150) % 96) + 1;
+  ok(vttOld.includes(`Program ${expect}`), `history segment #${old} (before start-up) belongs to 15 min slot Program ${expect}`);
+}
 
 // --- init stability + continuity across consecutive segments, same for both renditions
 const inits: Record<string, Buffer> = {};
@@ -132,6 +168,8 @@ ok((await get(`${CH}/720p/${s.windowStart + 2}.m4s`)).status === 200, 'old segme
   };
   const c0 = await px(e.seg - 1), c1 = await px(e.seg);
   ok(c0 !== c1, `background colour changes at the program boundary (#${e.seg - 1} rgb ${c0} → #${e.seg} rgb ${c1})`);
+  const ps = (await state()).program;
+  ok(ps.number === e.program && ps.startSeg === e.seg && ps.total === 900 && ps.nextChangeSeg === e.seg + 150, `after a manual change Program ${ps.number} runs 15:00 from #${e.seg}, next auto change at #${ps.nextChangeSeg}`);
 }
 
 // --- outage toggle: playlist freezes, then a GAP appears
@@ -141,11 +179,36 @@ ok((await get(`${CH}/720p/${s.windowStart + 2}.m4s`)).status === 200, 'old segme
   const frozen = await state();
   ok(frozen.outage && frozen.liveEdge === on.seg - 1, `during outage the live edge is frozen at #${on.seg - 1} (stale playlist)`);
   ok((await get(`${CH}/720p/${on.seg}.m4s`)).status === 404, 'segments inside the outage are 404');
+  const mpdDuring = mpdTimes(await text(`${CH}/manifest.mpd`)).map((t) => t / 540000);
+  ok(mpdDuring.at(-1) === on.seg - 1, `during outage the MPD timeline stops at #${on.seg - 1} (no S entries for missing segments)`);
   const off = await (await fetch(`${BASE}/api/outage`, { method: 'POST' })).json();
   while ((await state()).liveEdge < off.seg) await sleep(1000);
   const pl2 = await text(`${CH}/720p.m3u8`);
-  const gaps = (pl2.match(/#EXT-X-GAP/g) ?? []).length;
-  ok(gaps === off.seg - on.seg, `after the outage the playlist shows ${off.seg - on.seg} EXT-X-GAP segments (found ${gaps}) and resumes at #${off.seg}`);
+  if (process.env.HLS_GAPS === 'gap') { // must match the server's HLS_GAPS
+    const gaps = (pl2.match(/#EXT-X-GAP/g) ?? []).length;
+    ok(gaps === off.seg - on.seg, `after the outage the playlist shows ${off.seg - on.seg} EXT-X-GAP segments (found ${gaps}) and resumes at #${off.seg}`);
+  } else {
+    const lines = pl2.split('\n');
+    const iDisc = lines.findIndex((l, i) => l === '#EXT-X-DISCONTINUITY' && lines.slice(i, i + 4).some((x) => x === `720p/${off.seg}.m4s`));
+    const before = lines.slice(0, iDisc).filter((l) => l.endsWith('.m4s')).at(-1);
+    const listedMissing = [...pl2.matchAll(/720p\/(\d+)\.m4s/g)].map((m) => Number(m[1])).filter((n) => n >= on.seg && n < off.seg).length;
+    ok(iDisc > 0 && before === `720p/${on.seg - 1}.m4s` && listedMissing === 0 && !pl2.includes('#EXT-X-GAP') && /#EXT-X-DISCONTINUITY\n#EXT-X-PROGRAM-DATE-TIME/.test(pl2),
+      `after the outage the playlist skips #${on.seg}–#${off.seg - 1} and resumes at #${off.seg} with EXT-X-DISCONTINUITY + PROGRAM-DATE-TIME`);
+    const msnOf = (pl: string, uri: string) => Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(pl)?.[1]) + pl.split('\n').filter((l) => l.endsWith('.m4s')).indexOf(uri);
+    const m1 = msnOf(pl2, `720p/${off.seg}.m4s`);
+    await sleep(7000);
+    const pl2b = await text(`${CH}/720p.m3u8`);
+    const m2 = msnOf(pl2b, `720p/${off.seg}.m4s`);
+    ok(m1 === m2 && m1 > 0, `media sequence number of #${off.seg} is stable across reloads (${m1} → ${m2}) though missing segments are not listed`);
+  }
+  const mpdAfter = await text(`${CH}/manifest.mpd`);
+  const vt = mpdTimes(mpdAfter).map((t) => t / 540000);
+  const missing = vt.filter((n) => n >= on.seg && n < off.seg).length;
+  const jump = vt.findIndex((n, i) => i > 0 && n !== vt[i - 1] + 1);
+  ok((mpdAfter.match(/<Period/g) ?? []).length === 1 && missing === 0 && jump > 0 && vt[jump - 1] === on.seg - 1 && vt[jump] === off.seg,
+    `after the outage the MPD has one Period whose timeline jumps #${on.seg - 1} → #${off.seg} (gap of ${off.seg - on.seg} segments, S@t on resume)`);
+  const at = mpdTimes(mpdAfter, 'audio');
+  ok(at.length === vt.length, `audio timeline has the same gap (${at.length} vs ${vt.length} segments)`);
 }
 
 // --- end + go live

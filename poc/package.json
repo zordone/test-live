@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/server.ts",
     "start:nodvr": "DVR=off node src/server.ts",
+    "start:lan": "HOST=0.0.0.0 node src/server.ts",
+    "browser-check": "node scripts/browser-check.ts",
     "verify": "node scripts/verify.ts"
   },
   "engines": { "node": ">=24" }

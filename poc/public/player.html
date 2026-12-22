@@ -23,7 +23,7 @@
   <h1>Test Live POC</h1>
   <div class="row">
     <label>Format <select id="fmt"><option value="hls">HLS</option><option value="dash">DASH</option></select></label>
-    <label>Player <select id="lib"><option value="hlsjs">hls.js</option><option value="shaka">Shaka</option><option value="native">Native (Safari)</option></select></label>
+    <label>Player <select id="lib"><option value="hlsjs">hls.js</option><option value="shaka">Shaka</option><option value="dashjs">dash.js</option><option value="native">Native (Safari)</option></select></label>
     <button class="primary" id="load">Load</button>
     <label>Subtitles <select id="subs"><option value="">Off</option></select></label>
   </div>
@@ -46,7 +46,7 @@ const log = (...a) => { $('log').textContent = new Date().toLocaleTimeString() +
 const loadScript = (src) => new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = err; document.head.appendChild(s); });
 
 async function destroy() {
-  if (player?.destroy) await player.destroy();
+  if (player?.destroy) await player.destroy(); else if (player?.reset) player.reset();
   player = null; $('v').removeAttribute('src'); $('v').load();
 }
 
@@ -60,16 +60,24 @@ async function load() {
     if (fmt !== 'hls') return log('hls.js only plays HLS — pick Shaka for DASH');
     if (!window.Hls) await loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js');
     player = new Hls({ debug: false });
-    player.on(Hls.Events.ERROR, (_, d) => { log('hls.js error', d.type, d.details, d.fatal ? 'FATAL' : ''); if (d.fatal) errors.push('hls.js ' + d.details); });
+    player.on(Hls.Events.ERROR, (_, d) => { log('hls.js error', d.type, d.details, d.fatal ? 'FATAL' : ''); (d.fatal ? errors : warnings).push('hls.js ' + d.details); });
     player.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, d) => fillSubs(d.subtitleTracks.map((t, i) => ({ id: i, label: t.name + ' (' + t.lang + ')' }))));
     player.loadSource(url); player.attachMedia(v); v.play();
+    return;
+  }
+  if (lib === 'dashjs') {
+    if (fmt !== 'dash') return log('dash.js only plays DASH — pick hls.js or Shaka for HLS');
+    if (!window.dashjs) await loadScript('https://cdn.jsdelivr.net/npm/dashjs@' + (q.get('djsv') || '4') + '/dist/' + ((q.get('djsv') || '4') === '4' ? 'dash.all.min.js' : 'modern/umd/dash.all.min.js'));
+    player = dashjs.MediaPlayer().create();
+    player.on(dashjs.MediaPlayer.events.ERROR, (e) => { const d = e.error || {}; log('dash.js error', d.code, d.message || ''); errors.push('dash.js ' + d.code); });
+    player.initialize(v, url, true);
     return;
   }
   if (!window.shaka) await loadScript('https://cdn.jsdelivr.net/npm/shaka-player@4/dist/shaka-player.compiled.js');
   shaka.polyfill.installAll();
   player = new shaka.Player();
   await player.attach(v);
-  player.addEventListener('error', (e) => { log('shaka error', e.detail.code, JSON.stringify(e.detail.data).slice(0, 200)); errors.push('shaka ' + e.detail.code); });
+  player.addEventListener('error', (e) => { const crit = e.detail.severity === 2; log('shaka error', e.detail.code, crit ? 'CRITICAL' : 'recoverable', JSON.stringify(e.detail.data).slice(0, 200)); (crit ? errors : warnings).push('shaka ' + e.detail.code); });
   player.addEventListener('trackschanged', () => fillSubs(player.getTextTracks().map((t) => ({ id: t.id, label: (t.label || t.language) + ' (' + t.language + ')' }))));
   try { await player.load(url); v.play(); } catch (e) { log('shaka load failed', e.code, e.message || ''); }
 }
@@ -96,7 +104,7 @@ $('live').onclick = () => post('go-live');
 $('load').onclick = load;
 
 // Automation hooks: /player.html?fmt=dash&lib=shaka&sub=hu&autoplay=1
-const errors = [];
+const errors = [], warnings = [];
 const q = new URLSearchParams(location.search);
 if (q.get('fmt')) $('fmt').value = q.get('fmt');
 if (q.get('lib')) $('lib').value = q.get('lib');
@@ -120,7 +128,7 @@ window.__report = () => {
     seekable: v.seekable.length ? [v.seekable.start(0), v.seekable.end(v.seekable.length - 1)] : null,
     behindLive: v.seekable.length ? v.seekable.end(v.seekable.length - 1) - v.currentTime : null,
     textTracks: [...v.textTracks].map((t) => t.label + '/' + t.language + '/' + t.mode), activeCues: cues,
-    log: $('log').textContent.split('\n').slice(0, 8), errors };
+    log: $('log').textContent.split('\n').slice(0, 8), errors, warnings: [...new Set(warnings)] };
 };
 
 setInterval(async () => {

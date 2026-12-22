@@ -17,3 +17,6 @@ out/
 *.pem
 *.key
 .env*
+
+# Bundled binaries fetched at dev/build time (FFmpeg, ffprobe, mkcert)
+vendor/
