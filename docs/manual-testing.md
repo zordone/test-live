@@ -26,13 +26,19 @@ The POC is plain HTTP. That's fine here (no DRM); HTTPS comes with the real app.
 | # | Check | Expected |
 |---|---|---|
 | 1 | **Starts playing** | Within a few seconds. On iPhone, tap play (sound needs a tap). |
-| 2 | **Latency** | The burned-in clock is ~15–20 s behind the Mac's clock. |
+| 2 | **Latency** | The burned-in clock is ~20 s (native HLS) to ~30 s (Shaka DASH) behind the Mac's clock. Stalls add to it for good (no live catch-up by default). |
 | 3 | **Overlay** | Clock, rendition label (720p / 360p), `Program N`, `mm:ss / 15:00`, next change time, progress bar. |
 | 4 | **Subtitles** | Pick English / Hungarian in the page's Subtitles menu (or the CC button in native players). Cues like `[EN] 14:32:07 · Program 3` follow the clock. |
-| 5 | **Program change** | Press **Program change**. After ~6–20 s the background color switches, the program number increases, and a **quiet beep** plays at the same moment (A/V sync). |
-| 6 | **DVR** | Drag the scrubber back ~10 min: older content plays (older clock); jumping back to live works. |
-| 7 | **Outage** | Press **Outage on/off** once: after ~10–20 s the player stalls or shows buffering. Press it again: playback resumes after a few seconds, with a jump in the clock (the gap). |
-| 8 | **End / Go live again** | **End stream**: the player reaches the end and stops. **Go live again**: note whether it continues by itself or needs **Load** again. |
+| 5 | **Program change** | Press **Program change**. After ~20–30 s (≤ one segment to take effect + the player's live delay) the background color switches and the program number increases. A/V sync: the **POC beeps every 4 s**, on the clock's multiples of 4 s (the app will beep only at program changes). |
+| 6 | **DVR** | Drag the scrubber back ~10 min: older content plays (older clock); jumping back to live works. macOS Safari's built-in controls show **no scrubber** for live: check with the console instead (`v = document.getElementById('v'); v.currentTime -= 600`). |
+| 7 | **Outage** | Press **Outage on/off** once: after ~20–30 s the player stalls. Press it again: playback resumes by itself, with a jump in the clock (the gap). Do it at least twice, and include one outage whose first missing segment is a multiple of 4 (see below). Only toggle while the stream is live. |
+| 8 | **End / Go live again** | **End stream**: the player reaches the end and stops. **Go live again** (press once): every player needs **Load** again. That is expected (HLS `EXT-X-ENDLIST`, DASH final MPD); Play alone restarts the old window or does nothing. |
+
+### Test page tools
+
+- The log area shows player errors **and** media element events (`ended`, `pause`, `waiting`, `stalled`, `playing`, with `t` / `bufEnd` / `dur`). A stall shows as `waiting`; a player that gave up shows as `ended` / `pause`.
+- URL parameters: `?fmt=hls|dash&lib=hlsjs|shaka|dashjs|native` preselects the player; `&infinity=1` starts hls.js with `liveDurationInfinity: true`.
+- **Aligned outages:** with 6 s segments, the audio ends exactly at the video boundary when the segment number is a multiple of 4. Default hls.js on Safari then *ends* instead of stalling (see `manual-testing-results.md`). To hit that case on purpose, fire the outage from the Mac when the next segment boundary is a multiple of 4: `/api/state` → `max(maxCommitted, currentSeg) + 1`, then `curl -X POST http://localhost:8080/api/outage` (the response's `seg` must be ≡ 0 mod 4).
 
 ## Device / player matrix
 
@@ -51,3 +57,5 @@ Mac Chrome with hls.js / Shaka is already covered by the automated headless chec
 ## Reporting back
 
 For each row, a quick ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area (or a screenshot of the video).
+
+Results of the 2026-12-22 run (iPhone + Mac Safari; Android postponed): `docs/manual-testing-results.md`.

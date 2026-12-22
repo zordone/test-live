@@ -13,7 +13,7 @@ yarn start:nodvr    # DVR off (60 s window)
 yarn start:lan      # listen on all interfaces (HOST=0.0.0.0) for phones/tablets on the same network
 ```
 
-- Test player: http://127.0.0.1:8080/player.html (hls.js / Shaka / dash.js from the jsDelivr CDN, or native Safari HLS; controls for program change, outage on/off, end, go live again)
+- Test player: http://127.0.0.1:8080/player.html (hls.js / Shaka / dash.js from the jsDelivr CDN, or native Safari HLS; controls for program change, outage on/off, end, go live again; the log shows player errors and media element events; URL options `?fmt=hls|dash&lib=hlsjs|shaka|dashjs|native`, `&infinity=1` for hls.js `liveDurationInfinity`, `&djsv=5` for dash.js 5)
 - HLS: http://127.0.0.1:8080/ch/default/master.m3u8
 - DASH: http://127.0.0.1:8080/ch/default/manifest.mpd
 - Controls: `curl -X POST http://127.0.0.1:8080/api/{program-change|outage|end|go-live}`

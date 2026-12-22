@@ -59,7 +59,9 @@ async function load() {
   if (lib === 'hlsjs') {
     if (fmt !== 'hls') return log('hls.js only plays HLS — pick Shaka for DASH');
     if (!window.Hls) await loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js');
-    player = new Hls({ debug: false });
+    // ?infinity=1: MediaSource duration = Infinity for live (hls.js default: playlist end, which can fire `ended` when the playlist stops growing)
+    player = new Hls({ debug: false, liveDurationInfinity: q.get('infinity') === '1' });
+    log('hls.js', Hls.version, 'liveDurationInfinity', q.get('infinity') === '1');
     player.on(Hls.Events.ERROR, (_, d) => { log('hls.js error', d.type, d.details, d.fatal ? 'FATAL' : ''); (d.fatal ? errors : warnings).push('hls.js ' + d.details); });
     player.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, d) => fillSubs(d.subtitleTracks.map((t, i) => ({ id: i, label: t.name + ' (' + t.lang + ')' }))));
     player.loadSource(url); player.attachMedia(v); v.play();
@@ -111,6 +113,11 @@ if (q.get('lib')) $('lib').value = q.get('lib');
 const _log = log;
 window.addEventListener('error', (e) => errors.push(String(e.message)));
 $('v').addEventListener('error', () => errors.push('video element error ' + ($('v').error && $('v').error.message)));
+// Media element events, to tell a stall (waiting/stalled) from an end (ended → paused) during outages.
+for (const ev of ['ended', 'pause', 'waiting', 'stalled', 'playing']) $('v').addEventListener(ev, () => {
+  const v = $('v'), b = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : NaN;
+  log('video', ev, `t=${v.currentTime.toFixed(2)} bufEnd=${b.toFixed(2)} dur=${v.duration}`);
+});
 if (q.get('autoplay')) load().then(() => {
   if (!q.get('sub')) return;
   const pick = () => {
