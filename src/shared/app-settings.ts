@@ -1,4 +1,4 @@
-// App settings (PLAN §2): defaults and validation of untrusted input (an IPC message; from M4 the stored file).
+// App settings: defaults and validation of untrusted input (an IPC message, or the stored settings.json).
 import { DEFAULT_PORTS } from './app-info.ts';
 import type { AppSettings, KeepAwakeMode } from './ipc.ts';
 

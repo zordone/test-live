@@ -1,5 +1,5 @@
-// The ⌘Q confirmation (PLAN §2, Launch): quitting stops every stream, so it asks first when channels are running.
-// Electron-free text; main shows it with dialog.showMessageBox.
+// The ⌘Q confirmation (docs/app.md, "Lifecycle"): quitting stops every stream, so it asks first when channels are
+// running. Electron-free text; main shows it with dialog.showMessageBox.
 
 export const QUIT_BUTTONS = ['Quit', 'Cancel'] as const;
 

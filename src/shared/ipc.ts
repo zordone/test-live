@@ -4,7 +4,7 @@
 import type { ChannelPreset } from './channel-preset.ts';
 import type { EventType, LiveAction, LiveStatus } from './live-state.ts';
 
-/** Keep Mac awake (PLAN §2, App settings); main acts on it (src/main/keep-awake.ts). */
+/** Keep Mac awake (App settings); main acts on it (src/main/keep-awake.ts). */
 export type KeepAwakeMode = 'off' | 'live' | 'players';
 
 export interface AppSettings {

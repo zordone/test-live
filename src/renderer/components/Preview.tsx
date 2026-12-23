@@ -7,8 +7,8 @@ import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
 
 /**
  * The preview player: hls.js on the channel's localhost URL. Its requests carry the preview header, so the app's own
- * window doesn't count as a player (PLAN §2). `liveDurationInfinity: true`: hls.js's default ends playback in Safari
- * at ~1 in 4 outages (§6), and the preview should behave like a well-configured client anyway.
+ * window doesn't count as a player. `liveDurationInfinity: true`: hls.js's default ends playback in Safari at ~1 in
+ * 4 outages (docs/engine.md, "Player behavior"), and the preview should behave like a well-configured client anyway.
  */
 function PreviewPlayer({ src }: { src: string }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -63,7 +63,7 @@ export function Preview({ channel, snapshot, onStart, canStart }: PreviewProps) 
     live && server.ready ? `${baseUrl(server, 'local')}/ch/${encodeURIComponent(channel.preset.id)}/master.m3u8` : null;
   return (
     <div className="preview">
-      {/* A new player whenever the stream (re)starts on air: after Go live again players must reload (§2). */}
+      {/* A new player whenever the stream (re)starts on air: after Go live again players must reload. */}
       {src && live && <PreviewPlayer key={`${src}|${live.liveSince}`} src={src} />}
 
       {live?.status === 'outage' && (

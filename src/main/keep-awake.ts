@@ -1,5 +1,5 @@
-// Keep Mac awake (PLAN §2, App settings): decides when the Mac may not sleep. Electron-free and tested with an injected
-// clock; main turns the decision into a powerSaveBlocker ('prevent-app-suspension').
+// Keep Mac awake (docs/app.md, "Lifecycle"): decides when the Mac may not sleep. Electron-free and tested with an
+// injected clock; main turns the decision into a powerSaveBlocker ('prevent-app-suspension').
 //
 //   off      never holds the Mac awake
 //   live     while any channel runs (live, in an outage or ended: it still serves its stream)

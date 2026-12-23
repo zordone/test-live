@@ -1,9 +1,9 @@
-// Smoke test of the Electron app with Playwright (PLAN M3, M4): start Default → program change → outage on/off → end →
-// go live → add a channel with DVR on → start it. Along the way it checks that the preview plays (and plays again
-// after Go live), that it doesn't count as a player, "Save and restart" on a live channel and the network URLs. Then
-// the app lifecycle (M4): closing the window keeps the streams running and the Dock icon reopens it, ⌘Q asks while
-// channels run (Cancel keeps them, Quit stops them), a relaunch restores the window's place, the channels and the
-// settings with nothing running, Keep awake in all three modes (`pmset -g assertions`, the "no players" time
+// Smoke test of the Electron app with Playwright (docs/app.md, "Tests"): start Default → program change → outage
+// on/off → end → go live → add a channel with DVR on → start it. Along the way it checks that the preview plays (and
+// plays again after Go live), that it doesn't count as a player, "Save and restart" on a live channel and the network
+// URLs. Then the app lifecycle: closing the window keeps the streams running and the Dock icon reopens it, ⌘Q asks
+// while channels run (Cancel keeps them, Quit stops them), a relaunch restores the window's place, the channels and
+// the settings with nothing running, Keep awake in all three modes (`pmset -g assertions`, the "no players" time
 // shortened), and the error states: FFmpeg missing, a taken port, no free port (then Try again), no certificate.
 // It saves screenshots of every screen for the design review.
 //

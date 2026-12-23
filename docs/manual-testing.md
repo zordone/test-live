@@ -77,4 +77,4 @@ The answer's `events` list the outage at segment `$AT` (≡ 0 mod 4), which is �
 
 ## Reporting back
 
-For each row, a ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area, or a screenshot of the video. Results go to `docs/manual-testing-results.md`, in a new dated section.
+For each row, a ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area, or a screenshot of the video. Note the date and the build you tested. Expected player behavior (what isn't a failure) is listed in `docs/engine.md`, "Player behavior". When a run shows something new, add it there.

@@ -7,7 +7,8 @@
 // Global AAC frame f covers media samples [f·1024, (f+1)·1024). Audio segment N holds the frames whose start falls in
 // [N·d, (N+1)·d). The frame at the first audio frame of a program's first segment is chunk frame 0; the beep starts
 // one frame later (chunk frame 1), 21–43 ms after the picture changes. With that one-frame margin the spliced stream
-// decodes bit-identically to a continuous encode (docs/spikes.md §2; checked by audio.test.ts).
+// decodes bit-identically to a continuous encode (checked by audio.test.ts). With no margin the onset smears: the
+// beep's first frame needs MDCT overlap from the frame before it, which would be a plain silence frame.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { AAC_FRAME, AUDIO_BITRATE, AUDIO_RATE } from './constants.ts';

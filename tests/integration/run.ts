@@ -6,7 +6,8 @@
 //   B  2 s segments, 25 fps, 720p + 360p, DVR off      → verify over HTTPS, at the same time as A
 //   C  Default settings, DVR on (30 min)              → headless Chrome over HTTPS: hls.js, Shaka (DASH + HLS),
 //                                                       dash.js 4/5, from the app's test page (no internet)
-// Then render times are compared with docs/spikes.md §3. Needs FFmpeg and mkcert (vendor/) and Chrome.
+// Then render times are compared with the measured render cost (docs/engine.md, "Render cost"). Needs FFmpeg and
+// mkcert (vendor/) and Chrome.
 //
 //   yarn test:integration                       everything (~10 min)
 //   yarn test:integration --only verify         only the server and verify checks (A and B)
@@ -127,7 +128,7 @@ try {
       `dash.js synced its clock over HTTPS: ${server.requests.time.https} /time requests on HTTPS, ${server.requests.time.http} on HTTP`,
     );
 
-  // ---------- render times vs docs/spikes.md §3
+  // ---------- render times vs the measured render cost (docs/engine.md, "Render cost")
   // The spike timed one render at a time (wall: 1080p 159 / 720p 98 / 360p 68 ms per 6 s segment at 30 fps) and
   // measured the CPU while watched (11.4 / 5.2 / 1.5% of one core = FFmpeg CPU per segment ÷ 6 s). Here several
   // channels render in parallel, so wall times grow with contention: the comparison that holds is FFmpeg's CPU time

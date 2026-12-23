@@ -6,8 +6,8 @@ import { QrCode } from './QrCode.tsx';
 
 /**
  * "Set up a device": a QR code to http://<Mac IP>/ca (plain HTTP: the device can't use HTTPS before it trusts the CA;
- * the IP, because every device resolves it) and the steps. The iOS steps are the ones verified in docs/spikes.md §1;
- * Android's come from its documentation (not verified; PLAN §6).
+ * the IP, because every device resolves it) and the steps. The iOS steps were verified on an iPhone (docs/engine.md,
+ * "HTTPS and device setup"); Android's come from its documentation (not verified on a device).
  */
 export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
   const { server, ca } = snapshot;

@@ -1,5 +1,5 @@
-// The live-control state machine (PLAN §2, "Live controls"). The engine rejects invalid transitions with it, and the
-// UI uses `allowedActions` to enable only the buttons that apply.
+// The live-control state machine (docs/engine.md, "Control API"). The engine rejects invalid transitions with it,
+// and the UI uses `allowedActions` to enable only the buttons that apply.
 //
 //   Live ⇄ Outage          outageStart / outageEnd
 //   Live → Live            programChange (only while live)

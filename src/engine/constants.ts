@@ -1,4 +1,4 @@
-// Fixed media parameters (PLAN §2). Not settings.
+// Fixed media parameters (docs/engine.md, "How it works"). Not settings.
 
 export const VIDEO_TIMESCALE = 90_000;
 export const AUDIO_RATE = 48_000;

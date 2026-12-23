@@ -1,7 +1,7 @@
-// The channels and the app settings, kept in <userData>/settings.json between launches (PLAN M4). Electron-free and
-// tested. The file is untrusted input: every channel goes through validatePreset and every setting through
-// applySettingsPatch, and whatever doesn't pass is skipped (logged), never used. Which channels were running is never
-// stored: nothing starts by itself (PLAN §2, Launch).
+// The channels and the app settings, kept in <userData>/settings.json between launches (docs/app.md, "Lifecycle").
+// Electron-free and tested. The file is untrusted input: every channel goes through validatePreset and every setting
+// through applySettingsPatch, and whatever doesn't pass is skipped (logged), never used. Which channels were running
+// is never stored: nothing starts by itself.
 import fs from 'node:fs';
 import path from 'node:path';
 import { applySettingsPatch, defaultSettings } from '../shared/app-settings.ts';

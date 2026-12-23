@@ -285,7 +285,7 @@
           if (fmt !== 'hls') return log('hls.js plays HLS only: pick Shaka or dash.js for DASH');
           if (!window.Hls) await loadScript(LIBS.hlsjs);
           // MediaSource duration = Infinity for live. hls.js's default (false) uses the playlist end, and Safari then
-          // fires `ended` on ~1 in 4 outages (docs/manual-testing-results.md).
+          // fires `ended` on ~1 in 4 outages (docs/engine.md, "Player behavior").
           const infinity = $('infinity').checked;
           player = new Hls({ liveDurationInfinity: infinity });
           log('hls.js', Hls.version, 'liveDurationInfinity', infinity);

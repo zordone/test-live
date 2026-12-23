@@ -40,7 +40,7 @@ const run: Runner = async (file, args, env) => {
 /** Regenerate the server certificate this long before it expires (mkcert issues them for ~27 months). */
 const RENEW_BEFORE_MS = 30 * 24 * 3600 * 1000;
 
-/** Where `yarn engine` keeps its CA and certificate; the app uses <userData>/tls, the same folder (PLAN M4). */
+/** Where `yarn engine` keeps its CA and certificate; the app uses <userData>/tls, the same folder. */
 export function defaultTlsDir(appName: string, home = os.homedir()): string {
   return path.join(home, 'Library', 'Application Support', appName, 'tls');
 }

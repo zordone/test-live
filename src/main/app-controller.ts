@@ -1,10 +1,10 @@
-// The app's model: the channels (presets), the app settings, and the engine, stream server and certificates that
-// M1/M2 built, wired the way `yarn engine` (src/engine/cli.ts) wires them. The UI talks to it through IPC (index.ts)
+// The app's model: the channels (presets), the app settings, and the engine, stream server and certificates
+// (src/engine/), wired the way `yarn engine` (src/engine/cli.ts) wires them. The UI talks to it through IPC (index.ts)
 // and sees it as an AppSnapshot. No Electron here, so it runs in unit tests.
 //
 // Main loads the channels and settings (src/main/store.ts), hands them in, and saves them on `onStateChange`. Keep
 // awake is decided here (src/main/keep-awake.ts) and applied through an injected blocker (main: powerSaveBlocker).
-// Nothing starts by itself (PLAN §2, Launch).
+// Nothing starts by itself (docs/app.md, "Lifecycle").
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';

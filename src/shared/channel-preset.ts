@@ -1,4 +1,4 @@
-// Channel presets: what a channel is (PLAN §2, "Channel settings"). Shared by the engine, main and the UI, so it
+// Channel presets: what a channel is (its settings sheet in the UI). Shared by the engine, main and the UI, so it
 // stays plain TypeScript without Node or DOM APIs.
 
 /** The resolution ladder. Bitrates are only declared (flat content encodes far smaller). */

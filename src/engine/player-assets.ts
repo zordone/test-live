@@ -1,6 +1,6 @@
 // The test page (/player.html) and the player libraries it loads. The libraries are pinned devDependencies (exact
 // versions in package.json, checksums in yarn.lock) served by the app itself, so phones need no internet.
-// Packaged, electron-builder copies the same files to <resources>/player/ (electron-builder.yml, first used in M5).
+// Packaged, electron-builder copies the same files to <resources>/player/ (electron-builder.yml).
 import path from 'node:path';
 
 /** Served name (`/player/libs/<name>`) → file inside node_modules. */

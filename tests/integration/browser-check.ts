@@ -1,13 +1,14 @@
-// Port of the POC's scripts/browser-check.ts (docs/poc-report.md): plays a channel in headless Chrome (DevTools protocol) with hls.js, Shaka
-// (DASH and HLS) and dash.js 4 / 5, on the app's test page (/player.html) with the libraries the app bundles. Every
-// player runs in its own window during the same scenario, so each outage is triggered once for all of them.
+// Port of the POC's scripts/browser-check.ts (the POC is in git history): plays a channel in headless Chrome
+// (DevTools protocol) with hls.js, Shaka (DASH and HLS) and dash.js 4 / 5, on the app's test page (/player.html) with
+// the libraries the app bundles. Every player runs in its own window during the same scenario, so each outage is
+// triggered once for all of them.
 // Chrome gets no internet (every host name but localhost fails to resolve) and trusts the test certificate by its
 // public key (--ignore-certificate-errors-spki-list), so nothing is installed in the Mac's keychain.
 //
-// Known player limitations (docs/poc-report.md, round 2) are reported as EXPECTED, not as failures:
-//   dash.js 4/5 sit at a hole at the live edge forever (outage mid-playback, join during an outage)
+// Known player limitations (docs/engine.md, "Player behavior") are reported as EXPECTED, not as failures:
+//   dash.js 4/5 sit at a hole at the live edge (outage mid-playback, join during an outage): 5 forever, 4 for ~30 s
 //   dash.js 5 stops at the hole when seeking back across a gap
-//   Shaka + HLS stalls when it joins with a gap near the live edge
+//   Shaka + HLS stalls when it joins with a gap near the live edge (seen in the POC; doesn't reproduce in the app)
 // Shaka (DASH and HLS) recovers from an outage slowly (up to ~1 min) and then plays further behind: no live catch-up.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -225,7 +226,7 @@ export async function browserCheck(
     else
       report.line(
         known ? 'EXPECTED' : 'FAIL',
-        `${p.player.name} · ${scenario}: ${detail}${known ? ' (known player limitation, docs/poc-report.md)' : ''}`,
+        `${p.player.name} · ${scenario}: ${detail}${known ? ' (known player limitation, docs/engine.md "Player behavior")' : ''}`,
       );
   }
 

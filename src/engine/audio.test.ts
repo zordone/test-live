@@ -76,7 +76,7 @@ describe('audio splicing (needs FFmpeg)', () => {
     return stdout;
   }
 
-  it('decodes bit-identically to a continuous encode of the same signal (method of docs/spikes.md §2)', async () => {
+  it('decodes bit-identically to a continuous encode of the same signal', async () => {
     // Reference: a continuous encode with the beep at an arbitrary other frame-aligned position. Encoded frame j
     // decodes input [(j−1)·1024, j·1024), so the beep at input frame K starts in encoded frame K+1, and the chunk
     // (which starts one frame before the onset) belongs at frame K.
