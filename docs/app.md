@@ -12,7 +12,8 @@ The Electron app around the engine: the **Control room** UI (design: the canvas 
 | `src/preload/index.ts` | The only bridge: `window.testLive` (`TestLiveApi`). Built as CommonJS (`out/preload/index.cjs`): sandboxed preload scripts can't be ES modules. |
 | `src/shared/ipc.ts` | The contract: `AppSnapshot` (what the UI sees) and `TestLiveApi` (what it can ask for). |
 | `src/shared/format.ts`, `app-settings.ts` | UI text (summaries, the event log, URLs) and settings validation, unit-tested. |
-| `src/renderer/` | React UI: `App.tsx` (Control room), `components/` (sidebar, channel detail, preview, live controls, stream URLs, channel card, channel settings sheet, app settings with the HTTPS section, device setup, QR dialog). Theme tokens in `assets/theme.css` (copied from the design canvas, Satoshi 400/500/700 in `assets/fonts/`), the rest in `styles.css`. Icons: Lucide. |
+| `src/renderer/` | React UI: `App.tsx` (Control room), `components/` (sidebar, channel detail, preview, live controls, stream URLs, channel card, channel settings sheet, app settings with the HTTPS section, device setup, QR dialog). Theme tokens in `assets/theme.css` (copied from the design canvas, Satoshi 400/500/700 in `assets/fonts/`), the rest in `styles.css`. Icons: Lucide; the app's own logo is `assets/logo.svg`. |
+| `build/` | electron-builder's resources: `icon.icns` (the app icon, on the macOS icon grid), `icon.png` (its 1024 px source, the Dock icon in dev), `licenses/` (licence texts that no package brings, e.g. mkcert's). |
 
 ## How the UI gets its state
 
@@ -60,7 +61,29 @@ Each one says what failed and what to do, where it is noticed:
 
 hls.js 1.7.5 (the test page's pinned copy, bundled into the renderer) on the channel's `http://localhost:<port>` URL, muted, with `liveDurationInfinity: true`, no worker (the CSP allows no `blob:` scripts) and `capLevelToPlayerSize` (the small preview doesn't make the engine render 1080p). Every request carries `X-Test-Live-Preview`, so the window doesn't count as a player. A new player is created whenever `live.liveSince` changes: after **Go live again** players must reload (the ended playlist told them no more segments were coming), and the preview does it by itself once the new live stream is on air.
 
+## Building from source
+
+Needs Node 24+ and Yarn 4 (`corepack enable`), on an Apple Silicon Mac.
+
+```bash
+yarn install         # also fetches FFmpeg, ffprobe and mkcert into vendor/ (pinned, SHA256-checked)
+yarn dev             # the app with hot reload
+yarn dist            # dist/Test-Live-<version>-arm64.dmg (and dist/mac-arm64/Test Live.app)
+yarn test:smoke:dist # the smoke test on that packaged app
+yarn record-demo     # re-records docs/demo.gif and docs/demo.mp4 from the packaged app
+```
+
+**`yarn dist`** builds the app (electron-vite), writes the third-party licences (`scripts/licenses.ts` → `out/licenses`) and packages it with electron-builder (`electron-builder.yml`):
+
+- Only `out/main`, `out/preload` and `out/renderer` go into `app.asar`: Vite bundles every dependency. `Contents/Resources` also gets `vendor/` (FFmpeg, ffprobe, mkcert), `player/` (the test page and its libraries, the layout `packagedPlayerAssets` expects) and `licenses/`.
+- Nothing new is downloaded unchecked: Electron comes from `@electron/get`'s cache (`~/Library/Caches/electron`, the copy `yarn install` fetched, checksum-verified), and the `dmgbuild` tool electron-builder fetches the first time is pinned by SHA256 inside `dmg-builder`.
+- **Signing:** ad-hoc (`identity: "-"`), because there is no Apple Developer ID yet. Apple Silicon only runs signed code, so an unsigned app wouldn't start at all; ad-hoc signed, Gatekeeper stops it once on each Mac that downloaded it (the README's Install step 3: `xattr -dr com.apple.quarantine`, or Open Anyway in System Settings). On macOS 15 and later, right-click → Open no longer gets past that. The nested binaries (FFmpeg, mkcert) are re-signed ad hoc with the bundle. With a Developer ID: set it as `mac.identity`, turn on the hardened runtime and add notarization.
+- The app id is `io.github.zordone.test-live`. The firewall's "accept incoming connections?" answer belongs to the signature, so macOS may ask again after an update.
+
+**The demo** (`scripts/record-demo.ts`): Playwright for Electron drives the packaged app with a fresh, temporary `userData` (the first-run Default, its own CA). It draws a cursor with a click ripple, the captions and the window's traffic lights into the page, since the real ones aren't captured. It records the page through Chromium's screencast (frames with timestamps), and plays the waits for the stream 12× faster (going live, a change crossing the preview's live delay). FFmpeg then makes `docs/demo.mp4` (H.264, full resolution) and `docs/demo.gif` (960 px, 15 fps, a 128-colour palette; the script fails if it is over 8 MB). It takes about 2 minutes. Change the story in `record()`. `--keep-frames` keeps the raw frames.
+
 ## Tests
 
 - `yarn test`: `app-controller.test.ts` (live controls through the state machine, add/save/restart/stop/delete, settings and port moves, what gets saved, Keep awake through a fake blocker, and each problem: FFmpeg missing, failing at start-up and while rendering, no free port, Try again), `store.test.ts`, `keep-awake.test.ts`, `quit.test.ts`, `src/shared/*.test.ts`, and render tests of the Control room, the settings sheet, the problem banner and notices (`src/renderer/App.test.tsx`).
 - `yarn test:smoke`: builds the app and drives it with Playwright for Electron (`tests/integration/app-smoke.ts`): start Default → program change → outage on/off → end → go live → add a channel with DVR on → start it → "Save and restart" with a changed setting, plus the preview playing (again after Go live), the preview not counting as a player, the network URL (fetched over the IP), the QR codes, the HTTPS button → App settings → Set up a device and back, the URLs following the HTTPS setting, then the lifecycle: closing the window (the stream keeps serving) and reopening it from the Dock, ⌘Q with a channel running (Cancel keeps it, Quit stops it and the server), and a relaunch that restores the window's place, the channels and the settings, all off air. Keep awake in all three modes is checked with `pmset -g assertions` (the "no players" time shortened to 6 s), and each error state in its own app: FFmpeg missing (`TEST_LIVE_VENDOR_DIR` without it), a taken port plus no mkcert, and no free port at all (the test holds 20 ports, then frees them and clicks Try again). It runs with temporary `userData` folders (their own CA, never the keychain) and saves a screenshot of every screen to `out/screenshots/` (`--shots <dir>` to change). About 3 minutes.
+- `yarn test:smoke:dist`: the same checks on the packaged app (`--app "dist/mac-arm64/Test Live.app"`; screenshots in `out/screenshots-dist/`). The FFmpeg check then expects the packaged hint ("Reinstall Test Live from its .dmg").
