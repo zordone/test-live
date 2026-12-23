@@ -22,3 +22,6 @@ out/
 vendor/
 **/.yarn/install-state.gz
 .pnp.*
+
+# Work notes (plan, brainstorm, spikes, POC report, manual test results): kept locally, not in the repo
+notes/
