@@ -8,7 +8,9 @@
 // It saves screenshots of every screen for the design review.
 //
 //   yarn test:smoke                     builds the app, then runs this
-//   node tests/integration/app-smoke.ts [--shots <dir>]   (default out/screenshots; needs `electron-vite build`)
+//   yarn test:smoke:dist                the same checks on the packaged app (dist/mac-arm64, after `yarn dist`)
+//   node tests/integration/app-smoke.ts [--shots <dir>] [--app <Test Live.app>]
+//                                       (shots default to out/screenshots; without --app it needs `electron-vite build`)
 //
 // The app runs with temporary userData folders (TEST_LIVE_USER_DATA): its own CA in a temporary folder, never the
 // keychain. Ports: 7357/7358, or the next free ones when another instance runs. The error states use a vendor folder
@@ -25,12 +27,19 @@ import { sleep } from './lib.ts';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const { values } = parseArgs({
-  options: { shots: { type: 'string', default: path.join(root, 'out', 'screenshots') } },
+  options: {
+    shots: { type: 'string', default: path.join(root, 'out', 'screenshots') },
+    app: { type: 'string' },
+  },
 });
 const shotsDir = values.shots;
+/** The packaged app (--app), or the dev build run by the repo's Electron. */
+const packagedApp = values.app ? path.resolve(values.app) : null;
 fs.mkdirSync(shotsDir, { recursive: true });
 
-const electronBin = createRequire(import.meta.url)('electron') as string;
+const executablePath = packagedApp
+  ? path.join(packagedApp, 'Contents', 'MacOS', 'Test Live')
+  : (createRequire(import.meta.url)('electron') as string);
 const tempDirs: string[] = [];
 const tempDir = (what: string) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), `test-live-smoke-${what}-`));
@@ -466,7 +475,7 @@ function userDataWith(what: string, settings: object): string {
 
 /** The error states, each in its own app: what the user sees, and that it says what to do. */
 async function errorStates(): Promise<void> {
-  const vendor = path.join(root, 'vendor');
+  const vendor = packagedApp ? path.join(packagedApp, 'Contents', 'Resources', 'vendor') : path.join(root, 'vendor');
   const noBinaries = { FFMPEG_PATH: '', FFPROBE_PATH: '', MKCERT_PATH: '' };
 
   // FFmpeg missing: a vendor folder without it.
@@ -474,7 +483,10 @@ async function errorStates(): Promise<void> {
   try {
     const page = await app.firstWindow();
     const problem = page.getByTestId('problem');
-    await waitText('the FFmpeg problem shows', problem, /FFmpeg is missing.*yarn fetch-binaries/);
+    const hint = packagedApp
+      ? /FFmpeg is missing.*Reinstall Test Live from its \.dmg/
+      : /FFmpeg is missing.*yarn fetch-binaries/;
+    await waitText('the FFmpeg problem shows', problem, hint);
     if (await page.getByRole('button', { name: 'Start', exact: true }).isEnabled()) throw new Error('Start is enabled');
     await shot(page, '12-error-ffmpeg-missing');
     ok('FFmpeg missing: says so, where it looked and what to do; Start is off');
@@ -539,8 +551,8 @@ const processOf = (app: ElectronApplication) => processes.get(app)!;
 
 async function launch(dir: string, env: Record<string, string> = {}): Promise<ElectronApplication> {
   const app = await electron.launch({
-    executablePath: electronBin,
-    args: [root],
+    executablePath,
+    args: packagedApp ? [] : [root],
     env: { ...process.env, TEST_LIVE_USER_DATA: dir, ELECTRON_RENDERER_URL: '', ...env },
   });
   processes.set(app, app.process());

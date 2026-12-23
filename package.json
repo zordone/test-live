@@ -11,6 +11,8 @@
     "dev": "node scripts/fetch-binaries.ts && electron-vite dev",
     "build": "node scripts/fetch-binaries.ts && electron-vite build",
     "start": "electron-vite preview",
+    "dist": "yarn build && node scripts/licenses.ts && electron-builder --mac --arm64 --publish never",
+    "record-demo": "node scripts/record-demo.ts",
     "engine": "node src/engine/cli.ts",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
@@ -18,7 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "node tests/integration/run.ts",
-    "test:smoke": "yarn build && node tests/integration/app-smoke.ts"
+    "test:smoke": "yarn build && node tests/integration/app-smoke.ts",
+    "test:smoke:dist": "node tests/integration/app-smoke.ts --app \"dist/mac-arm64/Test Live.app\" --shots out/screenshots-dist"
   },
   "engines": {
     "node": ">=24"
@@ -39,6 +42,7 @@
     "dashjs": "5.3.0",
     "dashjs4": "npm:dashjs@4.7.4",
     "electron": "^45",
+    "electron-builder": "26.18.0",
     "electron-vite": "^6",
     "eslint": "^10",
     "eslint-config-prettier": "^10",

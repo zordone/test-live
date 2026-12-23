@@ -1,14 +1,25 @@
-# Packaging. `yarn dist` and the rest of this config arrive in M5.
+# Packaging: `yarn dist` builds the app (electron-vite) and this turns it into an arm64 .dmg in dist/.
 # vendor/ (FFmpeg, ffprobe, mkcert; fetched and verified by scripts/fetch-binaries.ts) is copied to
 # Test Live.app/Contents/Resources/vendor, where src/main/paths.ts looks for it when packaged.
 # The test page and its player libraries (pinned devDependencies) go to Resources/player: the layout
 # src/engine/player-assets.ts expects (packagedPlayerAssets); player-assets.test.ts keeps the list in step.
+# The third-party licences (scripts/licenses.ts writes them to out/licenses before packaging) go to Resources/licenses.
+appId: io.github.zordone.test-live
 productName: Test Live
+copyright: Copyright © 2026 Csaba Hellinger
 directories:
   output: dist
+  # icon.icns lives here (the macOS icon grid, with its margin); icon.png is its 1024 px source, used for the Dock in dev.
+  buildResources: build
+# Electron itself comes from the same cache (~/Library/Caches/electron) and with the same checksum check as
+# `yarn install`'s copy (@electron/get): the version in node_modules, nothing new to download.
+# The main, preload and renderer bundles only: Vite bundles every dependency, so no node_modules go in.
 files:
-  - out/**
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
   - package.json
+  - '!node_modules/**'
 extraResources:
   - from: vendor
     to: vendor
@@ -16,6 +27,8 @@ extraResources:
       - ffmpeg
       - ffprobe
       - mkcert
+  - from: out/licenses
+    to: licenses
   - from: src/player/player.html
     to: player/player.html
   - from: node_modules/hls.js/dist/hls.min.js
@@ -30,3 +43,23 @@ mac:
   target:
     - target: dmg
       arch: [arm64]
+  category: public.app-category.developer-tools
+  # No Apple Developer ID yet: ad-hoc signed ("-"), so Apple Silicon runs it and Gatekeeper asks once (see README,
+  # "Install"). With a Developer ID, put its name here and add notarization.
+  identity: '-'
+  hardenedRuntime: false
+  # Shown if macOS asks about the local network. (Serving streams makes the firewall ask about incoming connections.)
+  extendInfo:
+    NSLocalNetworkUsageDescription: Test Live serves its streams to phones and other devices on your network.
+dmg:
+  # No auto-update, so no .blockmap next to the .dmg.
+  writeUpdateInfo: false
+  title: Test Live ${version}
+  artifactName: Test-Live-${version}-arm64.${ext}
+  contents:
+    - x: 140
+      y: 190
+    - x: 400
+      y: 190
+      type: link
+      path: /Applications
