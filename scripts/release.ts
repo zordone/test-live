@@ -42,10 +42,10 @@ function run(cmd: string, args: string[]): Promise<void> {
   });
 }
 
-/** Runs a command quietly: its output, or undefined if it failed. */
-async function output(cmd: string, args: string[]): Promise<string | undefined> {
+/** Runs a command quietly: its output, or undefined if it failed. `env` adds to the environment. */
+async function output(cmd: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<string | undefined> {
   try {
-    return (await promisify(execFile)(cmd, args, { cwd: root })).stdout.trim();
+    return (await promisify(execFile)(cmd, args, { cwd: root, env: { ...process.env, ...env } })).stdout.trim();
   } catch {
     return undefined;
   }
@@ -97,6 +97,14 @@ async function preflight(): Promise<Release> {
   const remoteMain = await output('git', ['rev-parse', '--quiet', '--verify', 'refs/remotes/origin/main']);
   if (remoteMain && (await output('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD'])) === undefined) {
     problems.push("origin/main has commits that main doesn't: pull first.");
+  }
+  // Pushing uses git's own credentials, which `gh auth login` doesn't always set up: a dry-run push checks them now,
+  // not after the checks. With no prompt: it would wait unseen.
+  if (
+    (await output('git', ['push', '--dry-run', '--quiet', 'origin', 'main'], { GIT_TERMINAL_PROMPT: '0' })) ===
+    undefined
+  ) {
+    problems.push("git can't push to origin: `gh auth setup-git` lets git use the GitHub CLI's login.");
   }
   if (problems.length > 0) throw new ReleaseError(problems.join('\n'));
   const head = (await output('git', ['rev-parse', 'HEAD'])) ?? '';
