@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Local, synthetic live streams (HLS + DASH) for testing live features of web clients",
+  "license": "MIT",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {

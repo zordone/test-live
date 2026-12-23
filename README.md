@@ -61,4 +61,4 @@ The app shows what went wrong and what to do in place, usually with a **Try agai
 
 - [How the engine works](docs/engine.md): segments, manifests, URLs, the control API, HTTPS and device setup.
 - [How the app works](docs/app.md): the UI, the lifecycle, error states, tests, and **building it from source** (`yarn dist`).
-- [Licenses](docs/licenses.md): Test Live bundles FFmpeg (GPL v3), mkcert, hls.js, Shaka Player, dash.js and others.
+- [Licenses](docs/licenses.md): Test Live itself is MIT-licensed ([LICENSE](LICENSE)). It bundles FFmpeg (GPL v3), mkcert, hls.js, Shaka Player, dash.js and others.
