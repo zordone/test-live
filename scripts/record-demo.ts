@@ -3,9 +3,10 @@
 //
 //   yarn dist && yarn record-demo [--app <Test Live.app>] [--out <dir>] [--keep-frames]
 //
-// Story: launch → start Default → "Now you have a local live stream" → "Change programs, cut the signal, end it: one
-// click each" → Program change (the colour changes) → Outage on/off → End stream → Go live again → + a new channel
-// "DVR test" with DVR on → start → "Now you have a second stream, with a 30-minute DVR window".
+// Story: launch → start Default → "Now you have a local live stream" → "Change programs, inject outages, or end it
+// with a single click" → Program change (the colour changes) → Outage on/off → End stream → Go live again → "Create
+// another channel with DVR": + a new channel "DVR test", DVR on, window 30 → 45 min → start → "Now you have a second
+// stream, with a 45-minute DVR window".
 //
 // How: Playwright for Electron drives the app (a fresh, temporary userData: the first-run "Default", its own CA, never
 // the keychain). A cursor, its click ripple, the captions and the window's traffic lights are drawn into the page, as
@@ -14,10 +15,12 @@
 // the clip stays around 30 s. FFmpeg turns the frames into an MP4 and a GIF (palette, 960 px, 15 fps).
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { _electron as electron, type CDPSession, type Locator, type Page } from 'playwright-core';
+import { DEFAULT_PORTS } from '../src/shared/app-info.ts';
 
 const root = path.join(import.meta.dirname, '..');
 const { values } = parseArgs({
@@ -34,6 +37,19 @@ if (!fs.existsSync(executablePath)) {
   process.exit(1);
 }
 const ffmpeg = process.env.FFMPEG_PATH || path.join(root, 'vendor', 'ffmpeg');
+
+// With a default port taken (usually another Test Live running), the app would show "Port 7357 is taken" in the clip.
+const portFree = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const s = net.createServer().once('error', () => resolve(false));
+    s.listen(port, '::', () => s.close(() => resolve(true)));
+  });
+for (const port of Object.values(DEFAULT_PORTS)) {
+  if (!(await portFree(port))) {
+    console.error(`Port ${port} is in use (is Test Live running?). Quit it, then record again.`);
+    process.exit(1);
+  }
+}
 
 /** The window's content size: the app's default width, a little shorter (nothing below the live controls). */
 const SIZE = { width: 1280, height: 780 };
@@ -141,9 +157,9 @@ async function injectStage(page: Page): Promise<void> {
 }
 
 let cursorAt = { x: 640, y: 420 };
-/** Glides the cursor to a point (its tip), taking longer for longer ways. */
-async function glide(page: Page, x: number, y: number): Promise<void> {
-  const ms = Math.round(Math.min(900, Math.max(450, Math.hypot(x - cursorAt.x, y - cursorAt.y) * 1.1)));
+/** Glides the cursor to a point (its tip), taking longer for longer ways (or `step` ms, for a drag's small steps). */
+async function glide(page: Page, x: number, y: number, step?: number): Promise<void> {
+  const ms = step ?? Math.round(Math.min(900, Math.max(450, Math.hypot(x - cursorAt.x, y - cursorAt.y) * 1.1)));
   await page.evaluate(
     ({ x, y, ms }) => {
       const c = (globalThis as any).document.getElementById('demo-cursor');
@@ -153,7 +169,7 @@ async function glide(page: Page, x: number, y: number): Promise<void> {
     { x, y, ms },
   );
   cursorAt = { x, y };
-  await sleep(ms + 150);
+  await sleep(step ?? ms + 150);
 }
 
 async function pointAt(page: Page, target: Locator): Promise<void> {
@@ -178,6 +194,32 @@ async function click(page: Page, target: Locator, pauseMs = 600): Promise<void> 
   await sleep(120);
   await target.click();
   await sleep(pauseMs);
+}
+
+/** Drags a range input's thumb to `to` with the real mouse, the cursor following along. */
+async function drag(page: Page, range: Locator, to: number): Promise<void> {
+  const box = await range.boundingBox();
+  if (!box) throw new Error('slider not visible');
+  const [from, min, max] = await Promise.all([
+    range.inputValue(),
+    range.getAttribute('min'),
+    range.getAttribute('max'),
+  ]).then((v) => v.map(Number) as [number, number, number]);
+  const THUMB = 18; // .range::-webkit-slider-thumb
+  const xAt = (v: number) => Math.round(box.x + THUMB / 2 + ((v - min) / (max - min)) * (box.width - THUMB));
+  const y = Math.round(box.y + box.height / 2);
+  await glide(page, xAt(from), y);
+  await page.mouse.move(xAt(from), y);
+  await page.mouse.down();
+  const STEPS = 16;
+  for (let i = 1; i <= STEPS; i++) {
+    const x = Math.round(xAt(from) + ((xAt(to) - xAt(from)) * i) / STEPS);
+    await page.mouse.move(x, y);
+    await glide(page, x, y, 40);
+  }
+  await page.mouse.up();
+  const now = await range.inputValue();
+  if (Number(now) !== to) throw new Error(`dragged the slider to ${now}, not ${to}`);
 }
 
 async function caption(page: Page, text: string | null): Promise<void> {
@@ -268,7 +310,7 @@ async function record(): Promise<void> {
 
     // Program change: wait until the preview shows the new colour (after its live delay).
     const before = await previewColour(page);
-    await caption(page, 'Change programs, cut the signal, end it: one click each');
+    await caption(page, 'Change programs, inject outages, or end it with a single click');
     await click(page, button('Program change'), 300);
     await fastUntil('the new program reaches the preview', async () => {
       const now = await previewColour(page);
@@ -294,22 +336,26 @@ async function record(): Promise<void> {
     await fastUntil('live again and the preview plays', async () => (await badgeIs('Live')) && previewPlays(page));
     await sleep(1000);
 
-    // A second channel with DVR on.
+    // A second channel with DVR on, a 45-minute window.
+    await caption(page, 'Create another channel with DVR');
     await click(page, page.getByRole('button', { name: 'New channel' }), 500);
     const name = page.getByLabel('Name');
     await click(page, name, 150);
     await name.fill('');
     await name.pressSequentially('DVR test', { delay: 85 });
     await sleep(300);
-    await click(page, page.getByRole('switch', { name: 'DVR' }), 900);
+    await click(page, page.getByRole('switch', { name: 'DVR' }), 600);
+    await drag(page, page.locator('#cs-win'), 45);
+    await sleep(500);
     await click(page, button('Save'), 600);
+    await caption(page, null);
     await click(page, button('Start'), 200);
     await fastUntil(
       'DVR test goes live and the preview plays',
       async () => (await badgeIs('Live')) && previewPlays(page),
     );
     await sleep(400);
-    await caption(page, 'Now you have a second stream, with a 30-minute DVR window');
+    await caption(page, 'Now you have a second stream, with a 45-minute DVR window');
     await pointAt(page, page.locator('.facts dd').first());
     await sleep(2600);
     await caption(page, null);
