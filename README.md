@@ -27,11 +27,9 @@ Make your own test streams in a couple of clicks!
 You need a Mac with Apple Silicon (M1 or later).
 
 1. Get the latest `Test-Live-<version>-arm64.dmg` and open it.
-2. Drag **Test Live** to **Applications**.
-3. **The first time**, macOS stops the app, because it isn't from an identified developer (sorry). To allow it once: open it, click **Done** when macOS says it can't check it, go to **System Settings → Privacy & Security**, click **Open Anyway** next to "Test Live was blocked", and confirm.
+2. Drag **Test Live** to **Applications** and launch it.
+3. **The first time**, macOS stops the app, because it isn't from an identified developer (sorry). To allow it once: click **Done** when macOS says it can't check it, then go to **System Settings → Privacy & Security**, click **Open Anyway** next to "Test Live was blocked", and confirm. If you don't want to trust a download from me, you can [build the app yourself](docs/app.md#building-from-source).
 4. When you start your first channel, macOS may ask whether Test Live may **accept incoming network connections**. Click **Allow**, or phones and other computers can't reach your streams.
-
-Rather skip step 3, or not have to trust a download from me? Build the app yourself: macOS doesn't stop apps you build on your own Mac. Clone this repo and run `yarn install && yarn dist` (you need Node 24+ and Yarn 4), then install from `dist/Test-Live-<version>-arm64.dmg`. See [Building from source](docs/app.md#building-from-source).
 
 That's it: streams use plain HTTP, which works everywhere without any setup. If you need HTTPS (say, for a web app served over HTTPS), turn it on in **App settings → HTTPS**: **Trust on this Mac** asks once for your password, and **Set up a device** shows how to make a phone trust it too.
 
