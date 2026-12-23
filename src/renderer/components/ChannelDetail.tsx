@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { hms, playersLabel, type UrlChoice } from '../../shared/format.ts';
+import { hms, playersLabel, type AddressMode } from '../../shared/format.ts';
 import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
 import { ChannelCard } from './ChannelCard.tsx';
 import { LiveControls } from './LiveControls.tsx';
@@ -9,8 +9,9 @@ import { StreamUrls } from './StreamUrls.tsx';
 interface ChannelDetailProps {
   channel: ChannelView;
   snapshot: AppSnapshot;
-  urls: UrlChoice;
-  onUrls: (u: UrlChoice) => void;
+  urlMode: AddressMode;
+  onUrlMode: (m: AddressMode) => void;
+  onHttpsSettings: () => void;
   onSettings: () => void;
   onShowQr: () => void;
 }
@@ -23,7 +24,15 @@ function badge(ch: ChannelView): { text: string; cls: string } {
   return { text: 'Live', cls: 'badge badge-live' };
 }
 
-export function ChannelDetail({ channel, snapshot, urls, onUrls, onSettings, onShowQr }: ChannelDetailProps) {
+export function ChannelDetail({
+  channel,
+  snapshot,
+  urlMode,
+  onUrlMode,
+  onHttpsSettings,
+  onSettings,
+  onShowQr,
+}: ChannelDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const { live } = channel;
   const id = channel.preset.id;
@@ -83,7 +92,14 @@ export function ChannelDetail({ channel, snapshot, urls, onUrls, onSettings, onS
           <LiveControls channel={channel} />
         </div>
         <div className="col-side">
-          <StreamUrls channel={channel} snapshot={snapshot} urls={urls} onUrls={onUrls} onShowQr={onShowQr} />
+          <StreamUrls
+            channel={channel}
+            snapshot={snapshot}
+            mode={urlMode}
+            onMode={onUrlMode}
+            onHttpsSettings={onHttpsSettings}
+            onShowQr={onShowQr}
+          />
           <ChannelCard channel={channel} />
         </div>
       </div>

@@ -7,7 +7,7 @@ import { QrCode } from './QrCode.tsx';
 /**
  * "Set up a device": a QR code to http://<Mac IP>/ca (plain HTTP: the device can't use HTTPS before it trusts the CA;
  * the IP, because every device resolves it) and the steps. The iOS steps are the ones verified in docs/spikes.md §1;
- * Android's come from its documentation.
+ * Android's come from its documentation (not verified; PLAN §6).
  */
 export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
   const { server, ca } = snapshot;
@@ -64,20 +64,18 @@ export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
 
 interface DeviceSetupDialogProps {
   snapshot: AppSnapshot;
-  /** The dialog it was opened from, to go back to; none when opened from the main view. */
-  back?: { label: string; onBack: () => void };
+  /** Back to App settings' HTTPS section, the only place it opens from. */
+  onBack: () => void;
   onClose: () => void;
 }
 
-export function DeviceSetupDialog({ snapshot, back, onClose }: DeviceSetupDialogProps) {
+export function DeviceSetupDialog({ snapshot, onBack, onClose }: DeviceSetupDialogProps) {
   return (
     <Overlay variant="dialog" labelledBy="ds-title" onClose={onClose}>
       <header className="overlay-head">
-        {back && (
-          <button className="btn ghost icon-btn-lg" aria-label={`Back to ${back.label}`} onClick={back.onBack}>
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-        )}
+        <button className="btn ghost icon-btn-lg" aria-label="Back to app settings" onClick={onBack}>
+          <ChevronLeft size={18} aria-hidden />
+        </button>
         <h2 id="ds-title" className="t-h3">
           Set up a device
         </h2>

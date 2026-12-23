@@ -75,7 +75,7 @@ describe('UI text', () => {
   it('builds stream URLs for this Mac and the network', () => {
     const server = { ports: { http: 7357, https: 7358 }, hostname: 'mbp.local', addresses: ['192.168.1.5'] };
     expect(baseUrl(server, 'local')).toBe('http://localhost:7357');
-    expect(baseUrl(server, 'local', true)).toBe('http://localhost:7357');
+    expect(baseUrl(server, 'local', true)).toBe('https://localhost:7358');
     expect(baseUrl(server, 'network')).toBe('http://192.168.1.5:7357');
     expect(baseUrl(server, 'network', true)).toBe('https://192.168.1.5:7358');
     expect(baseUrl({ ...server, ports: { http: 7359, https: null } }, 'network', true)).toBe('http://192.168.1.5:7359');

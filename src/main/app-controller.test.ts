@@ -17,7 +17,7 @@ beforeAll(async () => {
     tlsDir: path.join(os.tmpdir(), 'test-live-unused-tls'),
     appVersion: '0.1.0',
     presets: [small('default', 'Default')],
-    settings: { keepAwake: 'players', ports: { http: 0, https: 0 } },
+    settings: { keepAwake: 'players', https: false, ports: { http: 0, https: 0 } },
     https: false,
     server: { network: () => ({ hostname: 'test.local', addresses: ['192.0.2.1'] }), watchMs: 0 },
     onChange: () => changes++,

@@ -93,7 +93,7 @@ async function run(app: ElectronApplication): Promise<void> {
   const log = page.getByLabel('Event log');
 
   await waitText('Default is off air', badge, 'Off air');
-  await until('the server is up', async () => (await textOf(page.locator('.network-title'))).startsWith('Network on'));
+  await until('the server is up', async () => await button('Start').isEnabled());
   ok('launches with "Default" off air (nothing auto-starts)');
   await shot(page, '1-control-room-off-air');
 
@@ -191,40 +191,46 @@ async function run(app: ElectronApplication): Promise<void> {
     .getByRole('img', { name: /^QR code: http:\/\/\d/ })
     .first()
     .waitFor();
+  ok('QR codes for the network URLs');
   await shot(page, '8-qr-code');
-  await page.getByRole('dialog').getByRole('switch', { name: 'Use HTTPS' }).click();
+  await page.keyboard.press('Escape');
+
+  // App settings from the sidebar: opens at the top.
+  await page.getByRole('button', { name: 'App settings' }).click();
+  await page.getByText('Keep Mac awake').waitFor();
+  await shot(page, '9-app-settings');
+  await page.keyboard.press('Escape');
+
+  // HTTPS: the card's button opens App settings at the one HTTPS switch.
+  await button('HTTPS off').click();
+  const httpsSwitch = page.getByRole('switch', { name: 'Use HTTPS' });
+  await until(
+    'the HTTPS switch has focus',
+    async () => (await page.locator('[aria-label="Use HTTPS"]:focus').count()) === 1,
+  );
+  await httpsSwitch.click();
+  await until('HTTPS is on', async () => (await httpsSwitch.getAttribute('aria-checked')) === 'true');
+  await page.getByRole('button', { name: /^(Trust on this Mac|Remove)$/ }).waitFor();
+  await shot(page, '9b-app-settings-https');
+  ok('HTTPS button → App settings at HTTPS; switching it on shows Trust on this Mac and Set up a device');
+  await button('Set up a device').click();
+  await page.getByRole('img', { name: /^QR code: http:\/\/.+\/ca$/ }).waitFor();
+  await shot(page, '10-device-setup');
+  await page.getByRole('button', { name: 'Back to app settings' }).click();
+  await httpsSwitch.waitFor();
+  ok('Set up a device: QR code to http://…/ca, back to App settings');
+  await page.keyboard.press('Escape');
+  await waitText('the card follows the HTTPS setting', page.getByTestId('url-hls'), /^https:\/\/\d/);
+  await button('HTTPS on').waitFor();
+  await button('QR code').click();
   await page
     .getByRole('img', { name: /^QR code: https:\/\/\d/ })
     .first()
     .waitFor();
-  ok('QR codes for the network URLs, HTTPS on request');
-  await shot(page, '8b-qr-code-https');
-  // Set up a device from here, and back to the QR codes.
-  await page.getByRole('dialog').getByRole('button', { name: 'Set up a device' }).click();
-  await page.getByRole('img', { name: /^QR code: http:\/\/.+\/ca$/ }).waitFor();
-  await page.getByRole('button', { name: 'Back to the QR codes' }).click();
-  await page.getByRole('dialog', { name: 'For other devices' }).waitFor();
-  ok('QR codes → Set up a device → back to the QR codes');
   await page.keyboard.press('Escape');
-  await waitText('the card follows the HTTPS choice', page.getByTestId('url-hls'), /^https:\/\//);
-
-  // App settings and device setup
-  await page.getByRole('button', { name: 'App settings' }).click();
-  await page.getByText('Keep Mac awake').waitFor();
-  await shot(page, '9-app-settings');
-  await button('Set up a device').click();
-  await page.getByRole('img', { name: /^QR code: http:\/\/.+\/ca$/ }).waitFor();
-  ok('App settings → Set up a device: QR code to http://…/ca');
-  await shot(page, '10-device-setup');
-  await page.getByRole('button', { name: 'Back to app settings' }).click();
-  await page.getByText('Keep Mac awake').waitFor();
-  await page.keyboard.press('Escape');
-  // From the sidebar's network footer: nowhere to go back to.
-  await page.locator('.network-footer').click();
-  await page.getByRole('dialog', { name: 'Set up a device' }).waitFor();
-  if (await page.getByRole('button', { name: /^Back to/ }).count()) throw new Error('a back button with nowhere to go');
-  ok('Set up a device goes back where it was opened from (or has no back button)');
-  await page.keyboard.press('Escape');
+  await button('This Mac').click();
+  await waitText('this Mac over HTTPS', page.getByTestId('url-hls'), /^https:\/\/localhost:/);
+  ok('the card, the QR codes and the This Mac URLs follow the HTTPS setting');
 
   // Stop
   await page.getByRole('button', { name: /^Default/ }).click();

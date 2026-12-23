@@ -5,7 +5,7 @@ import type { AppSettings, KeepAwakeMode } from './ipc.ts';
 export const KEEP_AWAKE_MODES: readonly KeepAwakeMode[] = ['off', 'live', 'players'];
 
 export function defaultSettings(): AppSettings {
-  return { keepAwake: 'players', ports: { http: DEFAULT_PORTS.http, https: DEFAULT_PORTS.https } };
+  return { keepAwake: 'players', https: false, ports: { http: DEFAULT_PORTS.http, https: DEFAULT_PORTS.https } };
 }
 
 /** Ports a user may pick: unprivileged, so no admin rights are needed. */
@@ -21,11 +21,15 @@ export type SettingsPatchResult = { ok: true; settings: AppSettings } | { ok: fa
 export function applySettingsPatch(current: AppSettings, patch: unknown): SettingsPatchResult {
   if (typeof patch !== 'object' || patch === null) return { ok: false, error: 'settings must be an object' };
   const p = patch as Record<string, unknown>;
-  const next: AppSettings = { keepAwake: current.keepAwake, ports: { ...current.ports } };
+  const next: AppSettings = { keepAwake: current.keepAwake, https: current.https, ports: { ...current.ports } };
   if ('keepAwake' in p) {
     if (!KEEP_AWAKE_MODES.includes(p.keepAwake as KeepAwakeMode))
       return { ok: false, error: `keepAwake: one of ${KEEP_AWAKE_MODES.join(', ')}` };
     next.keepAwake = p.keepAwake as KeepAwakeMode;
+  }
+  if ('https' in p) {
+    if (typeof p.https !== 'boolean') return { ok: false, error: 'https: true or false' };
+    next.https = p.https;
   }
   if ('ports' in p) {
     const ports = p.ports as Record<string, unknown> | null;

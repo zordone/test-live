@@ -108,25 +108,17 @@ export function timelineLog(events: readonly TimelineEventLike[], segmentDuratio
 
 export type AddressMode = 'local' | 'network';
 
-/** Which stream URLs the UI shows: the Stream URLs card and the QR dialog share it. */
-export interface UrlChoice {
-  mode: AddressMode;
-  /** Network URLs on HTTPS instead of plain HTTP. */
-  https: boolean;
-}
-
 /**
- * The base URL streams are offered under. This Mac: plain HTTP on localhost. Network: plain HTTP on the Mac's IP, which
- * works on every device with no setup; HTTPS (same host, the certificate covers the IPs) when asked for and running,
- * for pages served over HTTPS (they can't load plain HTTP streams).
+ * The base URL streams are offered under: localhost for this Mac, the Mac's IP for other devices. Plain HTTP works
+ * everywhere with no setup; HTTPS (the certificate covers localhost and the IPs) when asked for and running, for pages
+ * served over HTTPS (they can't load plain HTTP streams).
  */
 export function baseUrl(
   server: Pick<ServerView, 'ports' | 'hostname' | 'addresses'>,
   mode: AddressMode,
   https = false,
 ): string {
-  if (mode === 'local') return `http://localhost:${server.ports.http}`;
-  const host = deviceHost(server);
+  const host = mode === 'local' ? 'localhost' : deviceHost(server);
   return https && server.ports.https !== null
     ? `https://${host}:${server.ports.https}`
     : `http://${host}:${server.ports.http}`;

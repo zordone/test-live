@@ -9,6 +9,11 @@ export type KeepAwakeMode = 'off' | 'live' | 'players';
 
 export interface AppSettings {
   keepAwake: KeepAwakeMode;
+  /**
+   * Offer the stream URLs over HTTPS (this Mac and the network), for pages served over HTTPS, which can't load plain
+   * HTTP streams. Off by default: plain HTTP works everywhere with no certificate.
+   */
+  https: boolean;
   /** Preferred ports; the server uses the next free one when a port is taken. */
   ports: { http: number; https: number };
 }

@@ -1,7 +1,6 @@
 import { QrCode as QrIcon, ShieldCheck, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isValidPort, PORT_RANGE } from '../../shared/app-settings.ts';
-import { deviceHost } from '../../shared/format.ts';
 import type { AppSnapshot, KeepAwakeMode } from '../../shared/ipc.ts';
 import { Overlay } from './Overlay.tsx';
 
@@ -96,7 +95,7 @@ function Ports({ snapshot }: { snapshot: AppSnapshot }) {
   );
 }
 
-/** "Trust on this Mac": the local CA in the login keychain, so this Mac's browsers accept the HTTPS URLs. */
+/** Trust on this Mac: the local CA in the login keychain, so this Mac's browsers accept the HTTPS URLs. */
 function MacTrust({ snapshot }: { snapshot: AppSnapshot }) {
   const { ca } = snapshot;
   const [error, setError] = useState<string | null>(null);
@@ -108,10 +107,7 @@ function MacTrust({ snapshot }: { snapshot: AppSnapshot }) {
     <div className="panel">
       <div className="panel-text">
         <span className="section-title-bold">This Mac</span>
-        <span className="desc">
-          Trust the local certificate here too, so browsers on this Mac accept the HTTPS URLs. macOS asks for your
-          password once.
-        </span>
+        <span className="desc">Browsers here need the local certificate too. macOS asks for your password once.</span>
         {error && (
           <span className="field-error" role="alert">
             {error}
@@ -147,14 +143,84 @@ function MacTrust({ snapshot }: { snapshot: AppSnapshot }) {
   );
 }
 
+/**
+ * HTTPS: the one switch for every stream URL (the Stream URLs card and the QR codes follow it), and what it needs:
+ * the local certificate trusted on this Mac and on each other device.
+ */
+function Https({
+  snapshot,
+  flash,
+  onDeviceSetup,
+}: {
+  snapshot: AppSnapshot;
+  flash: boolean;
+  onDeviceSetup: () => void;
+}) {
+  const { settings, server, ca } = snapshot;
+  const available = !server.ready || server.ports.https !== null;
+  const on = settings.https && available;
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (flash) section.current?.scrollIntoView({ block: 'nearest' });
+  }, [flash]);
+  // Switching HTTPS on reveals what it needs below the switch: bring that into view.
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (on && !wasOn.current) section.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    wasOn.current = on;
+  }, [on]);
+  return (
+    <section ref={section} className={flash ? 'stack-3 flash' : 'stack-3'} aria-labelledby="as-https">
+      <div className="switch-row">
+        <div className="switch-text">
+          <span id="as-https" className="section-title-bold">
+            HTTPS
+          </span>
+          <span className="desc">
+            {available
+              ? 'Only needed when the page that plays the stream is on HTTPS.'
+              : `Not available: ${server.httpsError ?? 'HTTPS is not running'}.`}
+          </span>
+        </div>
+        <button
+          className="switch"
+          role="switch"
+          aria-checked={on}
+          aria-label="Use HTTPS"
+          disabled={!available}
+          data-autofocus={flash ? true : undefined}
+          onClick={() => void window.testLive.setSettings({ https: !settings.https })}
+        >
+          <span className="knob" />
+        </button>
+      </div>
+      {(on || ca.trustedOnMac) && <MacTrust snapshot={snapshot} />}
+      {on && (
+        <div className="panel">
+          <div className="panel-text">
+            <span className="section-title-bold">Other devices</span>
+            <span className="desc">Each phone or tablet needs the local certificate once.</span>
+          </div>
+          <button className="btn secondary btn-lg" onClick={onDeviceSetup}>
+            <QrIcon size={16} aria-hidden />
+            Set up a device
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 interface AppSettingsDialogProps {
   snapshot: AppSnapshot;
+  /** Open scrolled to a section (the Stream URLs card's HTTPS button). */
+  scrollTo?: 'https';
   onDeviceSetup: () => void;
   onClose: () => void;
 }
 
-export function AppSettingsDialog({ snapshot, onDeviceSetup, onClose }: AppSettingsDialogProps) {
-  const { settings, server, versions } = snapshot;
+export function AppSettingsDialog({ snapshot, scrollTo, onDeviceSetup, onClose }: AppSettingsDialogProps) {
+  const { settings, versions } = snapshot;
   return (
     <Overlay variant="dialog" labelledBy="as-title" onClose={onClose}>
       <header className="overlay-head">
@@ -188,21 +254,7 @@ export function AppSettingsDialog({ snapshot, onDeviceSetup, onClose }: AppSetti
         {/* Re-created when the saved ports change, so the fields show what is in use. */}
         <Ports key={`${settings.ports.http}-${settings.ports.https}`} snapshot={snapshot} />
 
-        <div className="panel">
-          <div className="panel-text">
-            <span className="section-title-bold">Phones and other devices</span>
-            <span className="desc">
-              Streams are reachable at <span className="host">{deviceHost(server) || '…'}</span> on your network. For
-              HTTPS, each device needs the local certificate once.
-            </span>
-          </div>
-          <button className="btn secondary btn-lg" onClick={onDeviceSetup}>
-            <QrIcon size={16} aria-hidden />
-            Set up a device
-          </button>
-        </div>
-
-        <MacTrust snapshot={snapshot} />
+        <Https snapshot={snapshot} flash={scrollTo === 'https'} onDeviceSetup={onDeviceSetup} />
       </div>
 
       <footer className="overlay-foot">

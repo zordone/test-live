@@ -1,14 +1,16 @@
-import { Check, Copy, QrCode as QrIcon } from 'lucide-react';
+import { Check, Copy, QrCode as QrIcon, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { baseUrl, streamUrls, type UrlChoice } from '../../shared/format.ts';
+import { baseUrl, streamUrls, type AddressMode } from '../../shared/format.ts';
 import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
 import { Segmented } from './Controls.tsx';
 
 interface StreamUrlsProps {
   channel: ChannelView;
   snapshot: AppSnapshot;
-  urls: UrlChoice;
-  onUrls: (u: UrlChoice) => void;
+  mode: AddressMode;
+  onMode: (m: AddressMode) => void;
+  /** Opens App settings at its HTTPS section: the one place HTTPS is switched and set up. */
+  onHttpsSettings: () => void;
   onShowQr: () => void;
 }
 
@@ -18,11 +20,11 @@ const MODES = [
 ] as const;
 
 /**
- * HLS + DASH URLs for this Mac (localhost) or other devices (the Mac's IP: plain HTTP by default, which works
- * everywhere; HTTPS for pages served over HTTPS).
+ * HLS + DASH URLs for this Mac (localhost) or other devices (the Mac's IP). HTTP or HTTPS follows the app setting; the
+ * HTTPS button shows it and opens App settings there.
  */
-export function StreamUrls({ channel, snapshot, urls, onUrls, onShowQr }: StreamUrlsProps) {
-  const { server } = snapshot;
+export function StreamUrls({ channel, snapshot, mode, onMode, onHttpsSettings, onShowQr }: StreamUrlsProps) {
+  const { server, settings } = snapshot;
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
     if (!copied) return;
@@ -30,15 +32,13 @@ export function StreamUrls({ channel, snapshot, urls, onUrls, onShowQr }: Stream
     return () => window.clearTimeout(t);
   }, [copied]);
 
-  const network = urls.mode === 'network';
-  const httpsOn = network && urls.https && server.ports.https !== null;
-  const u = streamUrls(baseUrl(server, urls.mode, urls.https), channel.preset.id);
+  const network = mode === 'network';
+  const httpsOn = settings.https && server.ports.https !== null;
+  const u = streamUrls(baseUrl(server, mode, settings.https), channel.preset.id);
   const rows = [
     { kind: 'HLS', url: u.hls },
     { kind: 'DASH', url: u.dash },
   ];
-  let note = 'Only on this Mac.';
-  if (network) note = httpsOn ? 'Needs the local certificate.' : 'Works on any device.';
 
   return (
     <section className="card" aria-labelledby="urls-title">
@@ -46,7 +46,7 @@ export function StreamUrls({ channel, snapshot, urls, onUrls, onShowQr }: Stream
         <h2 id="urls-title" className="t-h4">
           Stream URLs
         </h2>
-        <Segmented label="Address" options={MODES} value={urls.mode} onChange={(mode) => onUrls({ ...urls, mode })} />
+        <Segmented label="Address" options={MODES} value={mode} onChange={onMode} />
       </div>
       {rows.map((r) => {
         const done = copied === r.url;
@@ -71,28 +71,16 @@ export function StreamUrls({ channel, snapshot, urls, onUrls, onShowQr }: Stream
         );
       })}
       <div className="url-foot">
-        <span>{note}</span>
+        <span>{network ? 'On your network.' : 'Only on this Mac.'}</span>
+        <button className="btn secondary btn-md" onClick={onHttpsSettings} title="HTTPS settings">
+          <Settings size={14} aria-hidden />
+          {httpsOn ? 'HTTPS on' : 'HTTPS off'}
+        </button>
         {network && (
-          <>
-            {server.ports.https !== null && (
-              <label className="mini-switch">
-                HTTPS
-                <button
-                  className="switch switch-sm"
-                  role="switch"
-                  aria-checked={urls.https}
-                  aria-label="Use HTTPS"
-                  onClick={() => onUrls({ ...urls, https: !urls.https })}
-                >
-                  <span className="knob" />
-                </button>
-              </label>
-            )}
-            <button className="btn secondary btn-md" onClick={onShowQr} disabled={!server.ready}>
-              <QrIcon size={14} aria-hidden />
-              QR code
-            </button>
-          </>
+          <button className="btn secondary btn-md" onClick={onShowQr} disabled={!server.ready}>
+            <QrIcon size={14} aria-hidden />
+            QR code
+          </button>
         )}
       </div>
     </section>

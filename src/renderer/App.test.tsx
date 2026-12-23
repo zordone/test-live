@@ -20,7 +20,7 @@ const channel = (over: Partial<ChannelView> = {}): ChannelView => {
   const preset = defaultPreset('default', 'Default');
   return { preset, runningPreset: null, run: 'off', live: null, log: [], error: null, ...over };
 };
-const snapshot = (channels: ChannelView[]): AppSnapshot => ({
+const snapshot = (channels: ChannelView[], https = false): AppSnapshot => ({
   now: NOW,
   channels,
   server: {
@@ -31,7 +31,7 @@ const snapshot = (channels: ChannelView[]): AppSnapshot => ({
     addresses: ['192.168.1.5'],
     httpsError: null,
   },
-  settings: { keepAwake: 'players', ports: { http: 7357, https: 7358 } },
+  settings: { keepAwake: 'players', https, ports: { http: 7357, https: 7358 } },
   ca: { name: 'mkcert me@mbp.local', trustedOnMac: false, busy: false },
   versions: { app: '0.1.0', ffmpeg: '9.1' },
 });
@@ -55,8 +55,14 @@ describe('Control room', () => {
     expect(html).toContain('Start stream');
     expect(html).toContain('http://localhost:7357/ch/default/master.m3u8');
     expect(html).toContain('DVR off · 6 s · 4 renditions');
-    expect(html).toContain('Network on · mbp.local');
+    expect(html).toContain('HTTPS off');
     expect(enabled(html, 'Program change')).toBe(false);
+  });
+
+  it('offers the URLs over HTTPS when the app setting says so', () => {
+    const html = renderToString(<ControlRoom snapshot={snapshot([channel()], true)} />);
+    expect(html).toContain('https://localhost:7358/ch/default/master.m3u8');
+    expect(html).toContain('HTTPS on');
   });
 
   it('enables the live controls per the state machine', () => {
