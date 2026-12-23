@@ -6,8 +6,9 @@ The Electron app around the engine: the **Control room** UI (design: the canvas 
 
 | Where | What |
 |---|---|
-| `src/main/index.ts` | Electron main: the window, the IPC handlers, the snapshot push, quitting. Sets the app name and `userData` (`~/Library/Application Support/Test Live`, shared with `yarn engine`). |
-| `src/main/app-controller.ts` | `AppController`, Electron-free: the channels (presets), the app settings, and the `Engine`, `StreamServer` and `CertManager` (`<userData>/tls`), wired as `src/engine/cli.ts` wires them. Unit-tested with a real engine. |
+| `src/main/index.ts` | Electron main: the window, the IPC handlers, the snapshot push, loading and saving the channels and settings, the power save blocker, window close and quitting. Sets the app name and `userData` (`~/Library/Application Support/Test Live`, shared with `yarn engine`). |
+| `src/main/app-controller.ts` | `AppController`, Electron-free: the channels (presets), the app settings, Keep awake, the problems the UI shows, and the `Engine`, `StreamServer` and `CertManager` (`<userData>/tls`), wired as `src/engine/cli.ts` wires them. Unit-tested with a real engine. |
+| `src/main/store.ts`, `keep-awake.ts`, `quit.ts`, `window-state.ts` | Electron-free and unit-tested: `settings.json` (load, validate, save), the Keep awake decision (injected clock), the ⌘Q question, the window's place. |
 | `src/preload/index.ts` | The only bridge: `window.testLive` (`TestLiveApi`). Built as CommonJS (`out/preload/index.cjs`): sandboxed preload scripts can't be ES modules. |
 | `src/shared/ipc.ts` | The contract: `AppSnapshot` (what the UI sees) and `TestLiveApi` (what it can ask for). |
 | `src/shared/format.ts`, `app-settings.ts` | UI text (summaries, the event log, URLs) and settings validation, unit-tested. |
@@ -26,15 +27,40 @@ Main pushes an `AppSnapshot` after every change and once a second (timers, playe
 - **Controls:** one per kind of choice, in `components/Controls.tsx` (segmented, toggle chip, range); the shape rules are at the top of `styles.css`.
 - **Ports:** changing a port in App settings moves the listeners at once; running channels go on (players need the new URLs).
 
+## Lifecycle
+
+- **Channels and settings** live in `<userData>/settings.json` (`{ version: 1, channels, settings }`, `src/main/store.ts`). Main loads it at launch and hands it to the controller; the controller calls `onStateChange` after a save, delete or settings change (not on live events), and main writes the file atomically (a temporary file, then rename). The file is untrusted: every channel goes through `validatePreset` and every setting through `applySettingsPatch` on its own; what fails is skipped and logged. A file that isn't JSON is kept as `settings.json.damaged` and the app starts with the defaults. No file = the first run: the **Default** channel. An empty channel list stays empty (every channel was deleted).
+- **Nothing starts by itself:** which channels ran is never stored.
+- **Closing the window** keeps the app, and its streams, running in the Dock (`window-all-closed` does nothing); the Dock icon (`activate`) reopens the window at its saved place. Snapshots are only pushed while a window exists.
+- **⌘Q** (or Quit in the Dock) asks first when channels are running ("“Default” is running. Quitting stops it, and players lose the stream.", Quit / Cancel, a sheet on the window when there is one). Quit stops every channel and the server (`will-quit` → `controller.close()`), then exits. A system shutdown or logout (`powerMonitor` `shutdown`) quits without asking.
+- **Keep Mac awake** (`src/main/keep-awake.ts`, applied as `powerSaveBlocker.start('prevent-app-suspension')`, which macOS lists in `pmset -g assertions` as a `NoIdleSleepAssertion` named "Electron"):
+  - *Off:* never.
+  - *While a channel is live:* while any channel runs (live, in an outage or ended: it still serves its stream).
+  - *While players are watching* (default): while channels run and a player fetched in the last 30 s (the preview doesn't count), and for 30 min after the last player, or after the start when no player came. Then the Mac may sleep. Stopping every channel lets it sleep at once.
+  - The controller looks once a second (players come and go without an event) and on every change; App settings shows "Keeping your Mac awake now." or "Your Mac can sleep now." under the options. `TEST_LIVE_KEEP_AWAKE_IDLE_MS` shortens the 30 min (the smoke test uses 6 s).
+- **Sleep and wake:** the engine is wall-clock based, so after a wake the streams go on at the current time (expected; PLAN §6).
+
+## Error states
+
+Each one says what failed and what to do, where it is noticed:
+
+| Problem | Where | What it says |
+|---|---|---|
+| FFmpeg missing | A red banner at the top of the detail pane (`ProblemBanner`), whichever channel is selected; Start is off. | "FFmpeg is missing": where it looked, and "Reinstall Test Live from its .dmg" (packaged) or "Run `yarn fetch-binaries`" (dev; "FFMPEG_PATH is set: check it" when it is). **Try again** re-runs the start-up. |
+| FFmpeg fails at start-up | The same banner. | "FFmpeg doesn't work": its last error line (e.g. "Killed: 9"), and the same hint. |
+| FFmpeg fails while a channel runs | The channel's red banner under its header, for 30 s after the last failure. | "Segments fail to render, so players get errors. FFmpeg: <last error line>". |
+| A port taken | The Stream URLs card, in amber. App settings' port status too. | "Port 7357 is taken, so these URLs use 7359." (for the scheme the URLs use). |
+| No free port (20 tried) | The banner, with **App settings** and **Try again**. | "No free port: Ports 7357 to 7376 are all taken, so the streams can't be served." |
+| No HTTPS certificate (mkcert missing or failing) with HTTPS on | The Stream URLs card in amber ("HTTPS isn't working, so these URLs use plain HTTP."), and App settings' HTTPS section in red, with the reason and **Try again**. | e.g. "HTTPS isn't working: Could not create the HTTPS certificate: mkcert is missing: <path>". |
+| Certificate not renewed after a network change | The Stream URLs card ("The HTTPS certificate doesn't cover the Mac's new address yet.") and App settings' HTTPS section, with **Try again**. | The reason; devices on the new address get a warning until it works. |
+
+**Try again** (`window.testLive.retry()`) re-runs whatever failed: the whole start-up when FFmpeg failed, else the listeners and the certificate on the same ports (running channels go on).
+
 ## Preview
 
 hls.js 1.7.5 (the test page's pinned copy, bundled into the renderer) on the channel's `http://localhost:<port>` URL, muted, with `liveDurationInfinity: true`, no worker (the CSP allows no `blob:` scripts) and `capLevelToPlayerSize` (the small preview doesn't make the engine render 1080p). Every request carries `X-Test-Live-Preview`, so the window doesn't count as a player. A new player is created whenever `live.liveSince` changes: after **Go live again** players must reload (the ended playlist told them no more segments were coming), and the preview does it by itself once the new live stream is on air.
 
-## Not yet (M4)
-
-Presets and settings live in memory (the app starts with "Default" each time), Keep awake is stored but not acted on, closing the window quits the app, and FFmpeg / port / certificate problems show as a plain banner.
-
 ## Tests
 
-- `yarn test`: `app-controller.test.ts` (live controls through the state machine, add/save/restart/stop/delete, settings and port moves), `src/shared/*.test.ts`, and render tests of the Control room and the settings sheet (`src/renderer/App.test.tsx`).
-- `yarn test:smoke`: builds the app and drives it with Playwright for Electron (`tests/integration/app-smoke.ts`): start Default → program change → outage on/off → end → go live → add a channel with DVR on → start it → "Save and restart" with a changed setting, plus the preview playing (again after Go live), the preview not counting as a player, the network URL (fetched over the IP), the QR codes, the HTTPS button → App settings → Set up a device and back, the URLs following the HTTPS setting, and a relaunch that restores the window's place. It runs with a temporary `userData` (its own CA, never the keychain) and saves a screenshot of every screen to `out/screenshots/` (`--shots <dir>` to change). About 1.5 minutes.
+- `yarn test`: `app-controller.test.ts` (live controls through the state machine, add/save/restart/stop/delete, settings and port moves, what gets saved, Keep awake through a fake blocker, and each problem: FFmpeg missing, failing at start-up and while rendering, no free port, Try again), `store.test.ts`, `keep-awake.test.ts`, `quit.test.ts`, `src/shared/*.test.ts`, and render tests of the Control room, the settings sheet, the problem banner and notices (`src/renderer/App.test.tsx`).
+- `yarn test:smoke`: builds the app and drives it with Playwright for Electron (`tests/integration/app-smoke.ts`): start Default → program change → outage on/off → end → go live → add a channel with DVR on → start it → "Save and restart" with a changed setting, plus the preview playing (again after Go live), the preview not counting as a player, the network URL (fetched over the IP), the QR codes, the HTTPS button → App settings → Set up a device and back, the URLs following the HTTPS setting, then the lifecycle: closing the window (the stream keeps serving) and reopening it from the Dock, ⌘Q with a channel running (Cancel keeps it, Quit stops it and the server), and a relaunch that restores the window's place, the channels and the settings, all off air. Keep awake in all three modes is checked with `pmset -g assertions` (the "no players" time shortened to 6 s), and each error state in its own app: FFmpeg missing (`TEST_LIVE_VENDOR_DIR` without it), a taken port plus no mkcert, and no free port at all (the test holds 20 ports, then frees them and clicks Try again). It runs with temporary `userData` folders (their own CA, never the keychain) and saves a screenshot of every screen to `out/screenshots/` (`--shots <dir>` to change). About 3 minutes.
