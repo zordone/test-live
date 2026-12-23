@@ -193,7 +193,17 @@ app.on('will-quit', (e) => {
   void controller.close().finally(() => app.exit(0));
 });
 
+// The app menu's "About Test Live": the bundled software and where its licences are (scripts/licenses.ts).
+app.setAboutPanelOptions({
+  applicationName: APP_NAME,
+  credits:
+    'Segments are rendered with FFmpeg (GPL v3), certificates made with mkcert. Also includes hls.js, Shaka Player, ' +
+    'dash.js, React, Lucide, uqr and the Satoshi font. Their licences: Test Live.app/Contents/Resources/licenses.',
+});
+
 void app.whenReady().then(() => {
+  // Packaged, the Dock shows the bundle's icon (build/icon.icns); in dev, Electron's own unless we set it.
+  if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));
   // Shutting down or logging out: no question, just stop everything.
   powerMonitor.on('shutdown', () => (quitConfirmed = true));
   createWindow();

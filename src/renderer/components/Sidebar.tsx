@@ -1,4 +1,5 @@
-import { Plus, Radio, Settings } from 'lucide-react';
+import { Plus, Settings } from 'lucide-react';
+import logoUrl from '../assets/logo.svg';
 import { presetSummary } from '../../shared/format.ts';
 import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
 
@@ -22,9 +23,7 @@ export function Sidebar({ snapshot, selectedId, onSelect, onNewChannel, onAppSet
   return (
     <aside className="sidebar">
       <div className="brand">
-        <span className="brand-mark">
-          <Radio size={18} strokeWidth={2.5} aria-hidden />
-        </span>
+        <img className="brand-mark" src={logoUrl} alt="" />
         <span className="brand-name">Test Live</span>
         <button className="btn ghost icon-btn muted-icon" aria-label="App settings" onClick={onAppSettings}>
           <Settings size={18} aria-hidden />
