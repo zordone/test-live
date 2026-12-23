@@ -225,7 +225,8 @@ a,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-1) var(--space-2) var(--space-3);
+  /* The same right edge as .brand, so + lines up under the App settings cog. */
+  padding: 0 var(--space-2) var(--space-2) var(--space-3);
 }
 .eyebrow {
   font-size: 12px;
@@ -485,7 +486,10 @@ a,
 .preview {
   position: relative;
   aspect-ratio: 16 / 9;
-  background: #09100e;
+  /* Dark inside, but the cards' colour under the (translucent) border, so the edge looks like a card's. */
+  background:
+    linear-gradient(#09100e, #09100e) padding-box,
+    var(--bg-elevated) border-box;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -496,8 +500,8 @@ a,
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  /* The same colour as the frame, so letterboxing doesn't draw a second edge. */
+  /* The box inside the border is a hair wider than 16:9: cover, or the dark background shows as a strip each side. */
+  object-fit: cover;
   background: transparent;
 }
 .veil {
