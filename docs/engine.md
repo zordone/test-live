@@ -112,6 +112,41 @@ The live controls follow a state machine (`src/shared/live-state.ts`): Live ⇄ 
 
 **Cache and pre-render.** Rendered segments go into one LRU cache (300 MB, shared by all channels), with in-flight de-duplication. When a new segment starts, it is pre-rendered for every rendition a player fetched in the last 30 s, so players get cache hits. A DVR viewer's next segment is warmed as well. At most 4 FFmpeg renders run at once.
 
+## Spec conformance
+
+Checked on 2026-12-23 with `yarn engine` (6 s segments, all four renditions). Run the checks again when the manifests or the MP4 writer change.
+
+**DASH: the DASH-IF conformance tool** (v3.1.0, built locally in Docker, modules Global, IOP MPD, IOP Segments and CMAF Segments) on a live MPD, a live MPD with an outage gap, and an ended MPD with a gap and a program Event:
+- The MPD is valid against the DASH 5th-edition schema (and 4th edition amd. 1), and Schematron finds nothing.
+- The segments (init + the first 4 media segments of every rendition, audio and both subtitle tracks) pass: no analysis errors, independently accessible fragments, `trun` sizes and offsets match the samples, one media type per switching set, no `meta` or `udta` at file level.
+- Two findings, both kept:
+  - The **DASH 2nd-edition schema (DVB 2018)** rejects `<Label>` in an AdaptationSet: `Label` came with a later edition. Shaka needs it to name the subtitle tracks "English" / "Magyar" instead of "en (en)".
+  - **CMAF 9.2.1 ("video tracks SHALL contain `trun` v1, or `elst` with `trun` v0")**. Our video `trun` is version 0 with no composition offsets: x264 `ultrafast` has no B-frames, so presentation time is decode time and there is nothing for an edit list to compensate. The tool applies this rule to every track, audio and text included.
+- How to run it again:
+  - **Fix the build:** in the tool's Dockerfile, pin the base image to `dunglas/frankenphp:1.13.3-php8.4-trixie` (the unpinned one moved to PHP 8.6, which its locked packages refuse).
+  - **Reach the Mac:** inside colima the container reaches the Mac as `host.lima.internal`.
+  - **Run the CLI twice** (`php artisan app:analyze-manifest <mpd url> "Global Module" "IOP MPD" "IOP Segments" "CMAF Segments"`). It only queues the segment downloads and doesn't wait for them: the first run queues them, the second, once `storage/sessions/CLI` has no `*.queued` files left, validates them.
+  - **Use an ended stream:** its window stays frozen, while in a live one the oldest segments it fetches fall out of the window (410) before the queue gets to them.
+  - **One track type per run:** the report keeps only the last representation's messages per check. Use trimmed copies of the MPD with one AdaptationSet each and a `<BaseURL>` inside it; the tool ignores an MPD-level `BaseURL`.
+
+**DASH: timing compared with livesim2** (the DASH-IF live simulator, `segtimeline_1` MPDs from its public instance):
+- **The same:**
+  - An explicit `SegmentTimeline` with `$Time$`.
+  - Audio `S@d` taken from the real AAC frame counts (livesim2: 95232/96256 at 48 kHz for 2 s; ours: 287744/288768 for 6 s).
+  - Only finished segments listed: the last one ends 0 to *d* before `publishTime`.
+  - The window keeps every segment still inside `timeShiftBufferDepth`.
+  - `minimumUpdatePeriod` = segment duration, `Period start="PT0S"`, UTCTiming `http-xsdate`.
+- **Different, by design:**
+  - **Live:** we set `suggestedPresentationDelay` (3 segments) and leave out `maxSegmentDuration` (optional: it defaults to the longest segment in the MPD).
+  - **At the end**, livesim2 switches to `type="static"`. We stay `dynamic`, drop `minimumUpdatePeriod` and set `mediaPresentationDuration`, so that Go live can continue on the same URL. Both ways mark a finished presentation, and players stop refreshing either way.
+
+**HLS:** Apple's `mediastreamvalidator` (from the "HTTP Live Streaming Tools" download on developer.apple.com) wasn't installed on the Mac that ran these checks, so it hasn't been run. Instead, the playlists were reviewed against RFC 8216bis and Apple's HLS Authoring Specification:
+- **Rounding:** every `EXTINF` (audio up to 6.016 s) rounds to `EXT-X-TARGETDURATION` or below.
+- **Dates:** every playlist with `EXT-X-DATERANGE` also has `EXT-X-PROGRAM-DATE-TIME`.
+- **Subtitles:** `X-TIMESTAMP-MAP` matches the segment's media time.
+- **Master playlist:** `CODECS`, `RESOLUTION`, `FRAME-RATE`, `CHANNELS` and `EXT-X-INDEPENDENT-SEGMENTS` are present.
+- **Expected findings from the validator:** no I-frame playlists (trick play is not built), and no `AVERAGE-BANDWIDTH` (a SHOULD). `BANDWIDTH` is the declared rendition bitrate plus audio, well above what the near-black picture actually needs.
+
 ## Tests
 
 - `yarn test`: unit tests next to the code, including the timeline math, the state machine, both manifest formats, the MP4 boxes and the audio splice (the last two use FFmpeg from `vendor/`).

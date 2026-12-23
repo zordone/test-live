@@ -1,61 +1,80 @@
-# Manual testing: POC on Safari and iPhone
+# Manual testing
 
-> This checklist was written for the POC (retired at the end of M2; its code is in git history). M6 rewrites it for the app, over HTTPS. Until then, `yarn engine` and its test page replace `cd poc && yarn start:lan` (see `docs/engine.md`): ports 7357 (HTTP) / 7358 (HTTPS) instead of 8080, and the control routes are per channel (`/api/ch/default/…`).
-
-What the automated checks can't cover: real Safari, real phones, subtitles by eye, A/V sync by ear.
+What the automated checks (`yarn test:integration`, `yarn test:smoke`) can't cover: real Safari, a real iPhone, the install of a downloaded `.dmg`, subtitles by eye and A/V sync by ear. This checklist is for the app, over HTTPS. Android is not part of it: it is expected to work and gets fixed separately if it doesn't.
 
 ## Before you start
 
-1. ~~Wait for POC round 2~~ (done).
-2. Put the Mac and the phones on the **same Wi-Fi**. The phones also need internet, because the test page loads hls.js / Shaka from a CDN.
-3. Start the POC so other devices can reach it:
-   ```bash
-   cd poc
-   yarn start:lan
-   ```
-   When macOS asks whether **node** may accept incoming connections, click **Allow**.
-4. Find the Mac's addresses (the server log also prints them):
-   ```bash
-   scutil --get LocalHostName    # → <name>, use http://<name>.local:8080
-   ipconfig getifaddr en0        # → IP, use http://<ip>:8080 (works when `.local` doesn't)
-   ```
-5. Test page: `http://<address>:8080/player.html`. Pick a **Format** and **Player**, press **Load**. The buttons below the video trigger the live controls, and the log area shows player errors.
+1. Put the Mac and the iPhone on the **same Wi-Fi**. The phone needs no internet: the app serves the test page and the player libraries itself.
+2. Install the app (part A below: the install is itself a check) and launch it.
+3. **HTTPS:** in **App settings → HTTPS**, turn HTTPS on.
+   - **Trust on this Mac**, if it says the Mac doesn't trust the certificate yet: macOS asks for your password once.
+   - **Set up a device** on the iPhone, if it doesn't trust it yet. The CA is "mkcert `<user>@<hostname>`" under Settings → General → About → Certificate Trust Settings, and it needs full trust turned on there.
+   - The Stream URLs card then shows `https://` URLs: `localhost` for this Mac, the Mac's IP for other devices.
+4. **Channel:** open the settings of **Default**, turn **DVR** on (30 min), save, and click **Start**.
+5. **Test page** (it isn't linked from the app): `https://localhost:7358/player.html` on the Mac, and `https://<Mac IP>:7358/player.html` on the iPhone, with the IP from the Stream URLs card's Network URLs. If App settings shows other ports, use those.
+   - Pick the channel, a **Format** and a **Player**, then press **Load**.
+   - The **log area** shows player errors and media element events: `ended`, `pause`, `waiting`, `stalled`, `playing`, with `t` / `bufEnd` / `dur`. A stall shows as `waiting`. A player that gave up shows as `ended` / `pause`.
+   - **Live controls:** the page has buttons for them on the Mac only. On the iPhone, use the app's own buttons.
+   - **Switches:** *hls.js: live duration Infinity* (`&infinity=1`). Shaka's HLS prefetch stays off.
+   - **URL options:** `?fmt=hls|dash&lib=hlsjs|shaka|dashjs|native` preselects the format and the player.
 
-The POC is plain HTTP. That's fine here (no DRM); HTTPS comes with the real app.
+## A. Install from a downloaded `.dmg`
 
-## What to check (each device / player combination)
+The `.dmg` must arrive the way a teammate gets it, so that it carries the **quarantine flag**. A copy built on this Mac has no flag and opens without any check.
+
+1. Quit Test Live if it runs, and move `/Applications/Test Live.app` to the Trash.
+2. Send `dist/Test-Live-0.1.0-arm64.dmg` to yourself (Slack, or upload it somewhere and download it in the browser). Download it into `~/Downloads`.
+3. Check the flag: `xattr -p com.apple.quarantine ~/Downloads/Test-Live-0.1.0-arm64.dmg` prints a value (no "No such xattr").
+4. Open the `.dmg` and drag **Test Live** to **Applications**. Check that the window looks as designed: the hill, the arrow, the labels readable.
+5. Launch it from Applications. **Expected:** macOS says it can't check the app. Click **Done**.
+6. **System Settings → Privacy & Security**, scroll down: **Open Anyway** next to "Test Live was blocked". Click it and confirm (password or Touch ID). **Expected:** the app opens. Later launches open without asking.
+7. Start **Default**. **Note:** does macOS ask whether Test Live may accept incoming network connections? Both answers are a finding: write down which one you got. Check **System Settings → Network → Firewall** (on or off; under **Options**, whether Test Live is listed).
+8. Play the stream's **Network** HLS URL on the iPhone (scan the QR code). **Expected:** it plays.
+
+## B. What to check (each row of the matrix)
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | **Starts playing** | Within a few seconds. On iPhone, tap play (sound needs a tap). |
-| 2 | **Latency** | The burned-in clock is ~20 s (native HLS) to ~30 s (Shaka DASH) behind the Mac's clock. Stalls add to it for good (no live catch-up by default). |
-| 3 | **Overlay** | Clock, rendition label (720p / 360p), `Program N`, `mm:ss / 15:00`, next change time, progress bar. |
-| 4 | **Subtitles** | Pick English / Hungarian in the page's Subtitles menu (or the CC button in native players). Cues like `[EN] 14:32:07 · Program 3` follow the clock. |
-| 5 | **Program change** | Press **Program change**. After ~20–30 s (≤ one segment to take effect + the player's live delay) the background color switches and the program number increases. A/V sync: the **POC beeps every 4 s**, on the clock's multiples of 4 s (the app will beep only at program changes). |
-| 6 | **DVR** | Drag the scrubber back ~10 min: older content plays (older clock); jumping back to live works. macOS Safari's built-in controls show **no scrubber** for live: check with the console instead (`v = document.getElementById('v'); v.currentTime -= 600`). |
-| 7 | **Outage** | Press **Outage on/off** once: after ~20–30 s the player stalls. Press it again: playback resumes by itself, with a jump in the clock (the gap). Do it at least twice, and include one outage whose first missing segment is a multiple of 4 (see below). Only toggle while the stream is live. |
-| 8 | **End / Go live again** | **End stream**: the player reaches the end and stops. **Go live again** (press once): every player needs **Load** again. That is expected (HLS `EXT-X-ENDLIST`, DASH final MPD); Play alone restarts the old window or does nothing. |
+| 1 | **Starts playing** | Within a few seconds. On the iPhone, tap play (sound needs a tap). |
+| 2 | **Latency** | The burned-in clock is ~20 s (native HLS) to ~30 s (Shaka DASH) behind the Mac's clock. Stalls add to it for good: these players don't catch up with live by default. |
+| 3 | **Overlay** | Clock with date and UTC; rendition label; `Program N  mm:ss / 15:00  Next HH:MM`; progress bar. |
+| 4 | **Subtitles** | **English** and **Magyar** in the player's menu (DASH too, no longer "en (en)"), off at the start. Cues like `[EN] 14:32:07 · Program 3` follow the clock. |
+| 5 | **Program change** | Click **Program change**. After ~20–30 s: a new background color, the program number + 1 at `00:00`, and **a short beep with the color change, and only then**: no beep in between. Unmute for this: the test page's video starts muted. |
+| 6 | **DVR** | Seek back ~10 min: older content plays (an older clock), and jumping back to live works. macOS Safari's own controls show **no scrubber** for live streams; seek from the console instead: `v = document.getElementById('v'); v.currentTime -= 600`. |
+| 7 | **Outage** | **Start outage**: after ~20–30 s the player stalls. **End outage**: playback resumes by itself, with a jump in the clock (the gap). Do it at least twice, once aligned (part D). |
+| 8 | **End / Go live again** | **End stream**: the player reaches the end and stops. **Go live again**: every player needs **Load** again. That is expected (HLS `EXT-X-ENDLIST`, DASH final MPD): Play alone restarts the old window or does nothing. The app's preview reloads by itself. |
 
-### Test page tools
+## C. Device and player matrix
 
-- The log area shows player errors **and** media element events (`ended`, `pause`, `waiting`, `stalled`, `playing`, with `t` / `bufEnd` / `dur`). A stall shows as `waiting`; a player that gave up shows as `ended` / `pause`.
-- URL parameters: `?fmt=hls|dash&lib=hlsjs|shaka|dashjs|native` preselects the player; `&infinity=1` starts hls.js with `liveDurationInfinity: true`.
-- **Aligned outages:** with 6 s segments, the audio ends exactly at the video boundary when the segment number is a multiple of 4. Default hls.js on Safari then *ends* instead of stalling (see `manual-testing-results.md`). To hit that case on purpose, fire the outage from the Mac when the next segment boundary is a multiple of 4: `/api/state` → `max(maxCommitted, currentSeg) + 1`, then `curl -X POST http://localhost:8080/api/outage` (the response's `seg` must be ≡ 0 mod 4).
+All over **HTTPS**.
 
-## Device / player matrix
+| # | Device | Format + player | Why |
+|---|---|---|---|
+| 1 | Mac Safari | HLS + **Native (Safari)** | Safari's own HLS engine (the same as the iPhone's) |
+| 2 | Mac Safari | HLS + **hls.js** | Safari's MSE path. Includes the aligned outage (part D), with the default config and with *live duration Infinity*. |
+| 3 | Mac Safari | DASH + **Shaka** | Safari's MSE path for DASH |
+| 4 | iPhone Safari | HLS + **Native (Safari)** on the test page | The most important iOS case |
+| 5 | iPhone Safari | The **Network** HLS URL opened directly (QR code from the app) | The fullscreen native player, its CC menu, and the QR code path |
+| 6 | iPhone Safari | DASH + **Shaka** on the test page | ManagedMediaSource (iOS 17.1 and later) |
 
-| Device | Format + player | Why |
-|---|---|---|
-| Mac Safari | HLS + **Native (Safari)** | Safari's own HLS engine (same as iPhone) |
-| Mac Safari | HLS + hls.js, DASH + Shaka | Safari's MSE path |
-| iPhone Safari | HLS + **Native (Safari)** | The most important iOS case |
-| iPhone Safari | Open `http://<address>:8080/ch/default/master.m3u8` directly | Native fullscreen player, CC menu for subtitles |
-| iPhone Safari | DASH + Shaka | Works only with ManagedMediaSource (iOS 17.1+); note the result |
+Mac Chrome with hls.js, Shaka and dash.js is covered by the automated browser check.
 
-Mac Chrome with hls.js / Shaka is already covered by the automated headless check. Android is out of the test scope (decided 2026-12-22): expected to work, fixed separately if it doesn't.
+## D. Aligned outages (Safari + hls.js)
+
+With 6 s segments, the audio ends exactly at the video boundary when the segment number is a multiple of 4 (6 s at 48 kHz is 281.25 AAC frames). With hls.js's default `liveDurationInfinity: false`, Safari then *ends* playback at an outage instead of stalling. This is a known hls.js pitfall, not our bug. Headless Chrome doesn't end there, so only this manual check covers it.
+
+To start an outage at such a boundary, fire it from the Mac's Terminal with `?at=<segment>`. Use the port of HTTP or HTTPS (`-k` isn't needed once the Mac trusts the CA):
+
+```bash
+CH=$(curl -s http://localhost:7357/channels.json | node -pe 'JSON.parse(require("fs").readFileSync(0)).find(c => c.name === "Default").id')
+AT=$(curl -s http://localhost:7357/api/ch/$CH/state | node -pe 'Math.ceil(JSON.parse(require("fs").readFileSync(0)).nextBoundary / 4) * 4')
+curl -s -X POST "http://localhost:7357/api/ch/$CH/outage?at=$AT"; echo
+```
+
+The answer's `events` list the outage at segment `$AT` (≡ 0 mod 4), which is ≤ 24 s away. End it with **End outage** in the app (or the same POST without `?at`) after ~40 s.
+
+**Expected** on row 2: with the default config, the player stops for good (`ended` in the log, `dur` = `bufEnd`). With *live duration Infinity* on, it recovers. The other rows recover in both cases.
 
 ## Reporting back
 
-For each row, a quick ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area (or a screenshot of the video).
-
-Results of the 2026-12-22 run (iPhone + Mac Safari): `docs/manual-testing-results.md`.
+For each row, a ✅ / ❌ per check is enough. For anything odd, add the lines from the page's log area, or a screenshot of the video. Results go to `docs/manual-testing-results.md`, in a new dated section.
