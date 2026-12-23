@@ -35,8 +35,8 @@ export const PROGRAM_MARKER_SCHEME = 'urn:com:leyra:test-live:program:2026';
 export const PRERENDER_IDLE_MS = 30_000;
 /** "Players connected": distinct IP + user agent that fetched within this period. */
 export const PLAYER_ACTIVE_MS = 30_000;
-/** Requests with this header come from the app's own preview and are not counted as players. */
-export const PREVIEW_HEADER = 'x-test-live-preview';
+/** Requests with this header come from the app's own preview and are not counted as players (shared with the UI). */
+export { PREVIEW_HEADER } from '../shared/app-info.ts';
 
 export const MAX_PARALLEL_RENDERS = 4;
 export const CACHE_BYTES = 300 * 1024 * 1024;

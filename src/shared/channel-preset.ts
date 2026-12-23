@@ -135,3 +135,8 @@ export function validatePreset(input: unknown): ValidationResult {
     },
   };
 }
+
+/** Whether two presets describe the same channel settings (e.g. saved vs running: "Restart to apply"). */
+export function presetsEqual(a: ChannelPreset, b: ChannelPreset): boolean {
+  return JSON.stringify(validatePreset(a)) === JSON.stringify(validatePreset(b));
+}
