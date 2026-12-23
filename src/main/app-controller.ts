@@ -386,7 +386,7 @@ export class AppController {
         return { ok: false, error: want ? 'macOS did not trust the certificate.' : 'The trust is still set.' };
       return { ok: true };
     } catch (e) {
-      // Cancelling the password prompt lands here too.
+      // Canceling the password prompt lands here too.
       return { ok: false, error: (e as Error).message };
     } finally {
       this.trustBusy = false;

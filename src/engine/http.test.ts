@@ -170,7 +170,7 @@ describe('engine HTTP handler', () => {
     expect(stats.requests.time.http).toBeGreaterThanOrEqual(1);
   });
 
-  it('normalises IPv4-mapped client addresses', () => {
+  it('normalizes IPv4-mapped client addresses', () => {
     expect(clientIp({ socket: { remoteAddress: '::ffff:192.168.1.5' } } as http.IncomingMessage)).toBe('192.168.1.5');
     expect(clientIp({ socket: { remoteAddress: 'fe80::1' } } as http.IncomingMessage)).toBe('fe80::1');
   });

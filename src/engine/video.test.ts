@@ -25,7 +25,7 @@ const job = (over: Partial<VideoJob> = {}): VideoJob => ({
 const arg = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
 describe('video command', () => {
-  it('picks the background colour by program number', () => {
+  it('picks the background color by program number', () => {
     expect(programColor(1)).toBe('#121E33');
     expect(programColor(6)).toBe('#20182D');
     expect(programColor(7)).toBe('#121E33');

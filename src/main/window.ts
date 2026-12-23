@@ -8,7 +8,7 @@ import { APP_NAME } from '../shared/app-info.ts';
 export const WINDOW_SIZE = { width: 1280, height: 820, minWidth: 960, minHeight: 640 };
 
 /**
- * Where the traffic lights sit with the hidden title bar: centred in the sidebar's 52 px top strip, 20 px in. The
+ * Where the traffic lights sit with the hidden title bar: centered in the sidebar's 52 px top strip, 20 px in. The
  * renderer keeps that strip (`--titlebar-h` in styles.css) free and draggable.
  */
 export const TRAFFIC_LIGHTS = { x: 20, y: 19 };

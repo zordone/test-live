@@ -1,4 +1,4 @@
-// Video segments: FFmpeg renders a near-black background (colour per program) with the burned-in overlay, H.264
+// Video segments: FFmpeg renders a near-black background (color per program) with the burned-in overlay, H.264
 // (libx264 ultrafast, closed GOP, one IDR per segment). Every segment is rendered from t=0 and patched afterwards
 // (tfdt, mfhd), so renders are independent and cacheable.
 import fs from 'node:fs/promises';

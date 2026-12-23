@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 interface OverlayProps {
-  /** A side sheet (channel settings) or a centred dialog (app settings, QR code). */
+  /** A side sheet (channel settings) or a centered dialog (app settings, QR code). */
   variant: 'sheet' | 'dialog';
   labelledBy: string;
   onClose: () => void;

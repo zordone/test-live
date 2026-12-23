@@ -24,7 +24,7 @@ export const WINDOW_STATE_FILE = 'window-state.json';
 /**
  * Where the window opens: its saved place if the top of it is still on one of the screens (displays can be
  * unplugged or rearranged between launches), shrunk to fit that screen. Otherwise the default size, which Electron
- * centres on the primary screen.
+ * centers on the primary screen.
  */
 export function placeWindow(
   saved: WindowState | null,

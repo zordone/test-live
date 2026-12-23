@@ -193,12 +193,12 @@ app.on('will-quit', (e) => {
   void controller.close().finally(() => app.exit(0));
 });
 
-// The app menu's "About Test Live": the bundled software and where its licences are (scripts/licenses.ts).
+// The app menu's "About Test Live": the bundled software and where its licenses are (scripts/licenses.ts).
 app.setAboutPanelOptions({
   applicationName: APP_NAME,
   credits:
     'Segments are rendered with FFmpeg (GPL v3), certificates made with mkcert. Also includes hls.js, Shaka Player, ' +
-    'dash.js, React, Lucide, uqr and the Satoshi font. Their licences: Test Live.app/Contents/Resources/licenses.',
+    'dash.js, React, Lucide, uqr and the Satoshi font. Their licenses: Test Live.app/Contents/Resources/licenses.',
 });
 
 void app.whenReady().then(() => {

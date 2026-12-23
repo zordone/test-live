@@ -5,7 +5,7 @@ import { buildNotice, PACKAGES } from './licenses.ts';
 
 const root = path.join(import.meta.dirname, '..');
 
-describe('third-party licences', () => {
+describe('third-party licenses', () => {
   it('lists every runtime dependency (Vite bundles them all into the UI)', async () => {
     const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
@@ -14,7 +14,7 @@ describe('third-party licences', () => {
     for (const name of Object.keys(pkg.dependencies)) expect(listed).toContain(name);
   });
 
-  it('has each package, FFmpeg, mkcert and Satoshi with its licence text', async () => {
+  it('has each package, FFmpeg, mkcert and Satoshi with its license text', async () => {
     const notice = await buildNotice(root, 'GPL NOTICE FROM FFMPEG');
     expect(notice).toContain('GPL NOTICE FROM FFMPEG');
     expect(notice).toContain('Copyright (c) 2018 The mkcert Authors');

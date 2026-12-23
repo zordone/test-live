@@ -486,7 +486,7 @@ a,
 .preview {
   position: relative;
   aspect-ratio: 16 / 9;
-  /* Dark inside, but the cards' colour under the (translucent) border, so the edge looks like a card's. */
+  /* Dark inside, but the cards' color under the (translucent) border, so the edge looks like a card's. */
   background:
     linear-gradient(#09100e, #09100e) padding-box,
     var(--bg-elevated) border-box;

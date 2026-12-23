@@ -4,7 +4,7 @@
 //   yarn dist && yarn record-demo [--app <Test Live.app>] [--out <dir>] [--keep-frames]
 //
 // Story: launch → start Default → "Now you have a local live stream" → "Change programs, inject outages, or end it
-// with a single click" → Program change (the colour changes) → Outage on/off → End stream → Go live again → "Create
+// with a single click" → Program change (the color changes) → Outage on/off → End stream → Go live again → "Create
 // another channel with DVR": + a new channel "DVR test", DVR on, window 30 → 45 min → start → "Now you have a second
 // stream, with a 45-minute DVR window".
 //
@@ -232,10 +232,10 @@ async function caption(page: Page, text: string | null): Promise<void> {
 }
 
 /**
- * The preview's colour in the middle of the picture (the background: the overlay keeps to the edges), as "r,g,b";
- * null until it has a frame. A program change shows as a new colour.
+ * The preview's color in the middle of the picture (the background: the overlay keeps to the edges), as "r,g,b";
+ * null until it has a frame. A program change shows as a new color.
  */
-function previewColour(page: Page): Promise<string | null> {
+function previewColor(page: Page): Promise<string | null> {
   return page.getByTestId('preview-video').evaluate((v: any) => {
     if (!v.videoWidth || v.currentTime < 0.5) return null;
     const c = (globalThis as any).document.createElement('canvas');
@@ -308,12 +308,12 @@ async function record(): Promise<void> {
     await sleep(800);
     await caption(page, null);
 
-    // Program change: wait until the preview shows the new colour (after its live delay).
-    const before = await previewColour(page);
+    // Program change: wait until the preview shows the new color (after its live delay).
+    const before = await previewColor(page);
     await caption(page, 'Change programs, inject outages, or end it with a single click');
     await click(page, button('Program change'), 300);
     await fastUntil('the new program reaches the preview', async () => {
-      const now = await previewColour(page);
+      const now = await previewColor(page);
       return !!before && !!now && differs(before, now);
     });
     await sleep(1400);

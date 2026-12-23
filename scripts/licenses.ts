@@ -1,9 +1,9 @@
 /**
- * Writes the third-party licences that ship with the app to out/licenses/THIRD_PARTY_LICENSES.txt, which
+ * Writes the third-party licenses that ship with the app to out/licenses/THIRD_PARTY_LICENSES.txt, which
  * electron-builder copies to Test Live.app/Contents/Resources/licenses (`yarn dist` runs this first).
  *
  * What ships: FFmpeg + ffprobe and mkcert (vendor/), the player libraries on the test page, what Vite bundles into the
- * UI (React, Lucide, uqr, hls.js) and the Satoshi fonts. Electron and Chromium bring their own licence files
+ * UI (React, Lucide, uqr, hls.js) and the Satoshi fonts. Electron and Chromium bring their own license files
  * (LICENSE.electron.txt, LICENSES.chromium.html), which electron-builder adds to the app by itself.
  * The human-readable overview is docs/licenses.md.
  */
@@ -29,7 +29,7 @@ export const PACKAGES: readonly { name: string; why: string }[] = [
 const FFMPEG_SOURCE = [
   'FFmpeg and ffprobe 9.1 (Contents/Resources/vendor), static macOS arm64 builds from https://ffmpeg.martin-riedl.de,',
   'built with --enable-gpl --enable-version3: licensed under the GNU General Public License, version 3 or later.',
-  'The full licence: https://www.gnu.org/licenses/gpl-3.0.txt. The source code: https://ffmpeg.org/download.html',
+  'The full license: https://www.gnu.org/licenses/gpl-3.0.txt. The source code: https://ffmpeg.org/download.html',
   '(release 9.1); the build scripts: https://ffmpeg.martin-riedl.de. Test Live runs them as separate programs.',
 ].join('\n');
 
@@ -42,17 +42,17 @@ const SATOSHI = [
 const rule = '='.repeat(100);
 const section = (title: string, body: string) => `${rule}\n${title}\n${rule}\n\n${body.trim()}\n`;
 
-/** The licence file of an installed package: LICENSE, LICENSE.md, LICENCE.txt and so on. */
+/** The license file of an installed package: LICENSE, LICENSE.md, LICENCE.txt and so on. */
 async function licenseText(dir: string): Promise<string> {
   const file = (await readdir(dir)).find((f) => /^licen[cs]e(\.(md|txt))?$/i.test(f));
-  if (!file) throw new Error(`no licence file in ${dir}`);
+  if (!file) throw new Error(`no license file in ${dir}`);
   return readFile(path.join(dir, file), 'utf8');
 }
 
-/** The whole notice. `ffmpegNotice` is what `ffmpeg -L` prints (the licence the binary was built under). */
+/** The whole notice. `ffmpegNotice` is what `ffmpeg -L` prints (the license the binary was built under). */
 export async function buildNotice(root: string, ffmpegNotice: string): Promise<string> {
   const parts = [
-    'Test Live: third-party software\n\nTest Live includes the following software. Their licences follow.\n',
+    'Test Live: third-party software\n\nTest Live includes the following software. Their licenses follow.\n',
     section('FFmpeg 9.1 (GPL-3.0-or-later)', `${FFMPEG_SOURCE}\n\n\`ffmpeg -L\`:\n\n${ffmpegNotice}`),
     section(
       'mkcert 1.4.4 (BSD-3-Clause)',

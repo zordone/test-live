@@ -219,7 +219,7 @@ export async function verifyChannel(base: string, id: string, bin: Binaries, rep
       );
     }
 
-    // ---------- program change: first free boundary; colour, subtitles, markers, beep
+    // ---------- program change: first free boundary; color, subtitles, markers, beep
     {
       const before = await state();
       const e = await control('program-change');
@@ -238,7 +238,7 @@ export async function verifyChannel(base: string, id: string, bin: Binaries, rep
       );
       const c0 = await pixel(bin, ch, low, inits[low]!, P - 1, tmp);
       const c1 = await pixel(bin, ch, low, inits[low]!, P, tmp);
-      ok(c0 !== c1, `background colour changes at the program boundary (#${P - 1} rgb ${c0} → #${P} rgb ${c1})`);
+      ok(c0 !== c1, `background color changes at the program boundary (#${P - 1} rgb ${c0} → #${P} rgb ${c1})`);
       const ps = (await state()).program;
       ok(
         ps.number === ev!.program && ps.startSeg === P && ps.total === 900 && ps.nextChangeSeg === P + programSegs,
@@ -403,7 +403,7 @@ function beepOnsets(bin: Binaries, file: string, firstSegment: Buffer): number[]
   return onsets;
 }
 
-/** The colour of the centre of the first frame of a segment (hex rgb). */
+/** The color of the center of the first frame of a segment (hex rgb). */
 async function pixel(
   bin: Binaries,
   ch: string,
