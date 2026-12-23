@@ -70,6 +70,8 @@ async function preflight(): Promise<Release> {
   };
   const { version, homepage } = pkg;
   const tag = `v${version}`;
+  /** The repo's SSH address: pushes use the SSH key, as in any other repo (HTTPS would ask for a token). */
+  const sshUrl = `${homepage.replace(/^https:\/\/github\.com\//, 'git@github.com:')}.git`;
   const problems: string[] = [];
   if (!/^\d+\.\d+\.\d+$/.test(version)) problems.push(`package.json's version, "${version}", isn't x.y.z.`);
   const branch = await output('git', ['branch', '--show-current']);
@@ -77,7 +79,7 @@ async function preflight(): Promise<Release> {
     problems.push(`You're on ${branch ? `"${branch}"` : 'a detached HEAD'}: releases are made from main.`);
   if ((await output('git', ['status', '--porcelain'])) !== '') problems.push('There are uncommitted changes.');
   if ((await output('git', ['remote', 'get-url', 'origin'])) === undefined) {
-    problems.push(`There's no origin remote: \`git remote add origin ${homepage}.git\`.`);
+    problems.push(`There's no origin remote: \`git remote add origin ${sshUrl}\`.`);
   }
   if ((await output('gh', ['auth', 'status'])) === undefined)
     problems.push("The GitHub CLI isn't logged in: `gh auth login`.");
@@ -98,13 +100,13 @@ async function preflight(): Promise<Release> {
   if (remoteMain && (await output('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD'])) === undefined) {
     problems.push("origin/main has commits that main doesn't: pull first.");
   }
-  // Pushing uses git's own credentials, which `gh auth login` doesn't always set up: a dry-run push checks them now,
-  // not after the checks. With no prompt: it would wait unseen.
+  // Pushing uses git's own credentials (the SSH key), not gh's login: a dry-run push checks them now, not after the
+  // checks. No username prompt: GitHub takes no passwords.
   if (
     (await output('git', ['push', '--dry-run', '--quiet', 'origin', 'main'], { GIT_TERMINAL_PROMPT: '0' })) ===
     undefined
   ) {
-    problems.push("git can't push to origin: `gh auth setup-git` lets git use the GitHub CLI's login.");
+    problems.push(`git can't push to origin. Is it the SSH address? \`git remote set-url origin ${sshUrl}\``);
   }
   if (problems.length > 0) throw new ReleaseError(problems.join('\n'));
   const head = (await output('git', ['rev-parse', 'HEAD'])) ?? '';

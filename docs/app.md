@@ -85,7 +85,7 @@ yarn record-demo     # re-records docs/demo.gif and docs/demo.mp4 from the packa
 
 ## Releasing
 
-Bump `version` in `package.json`, commit, then `yarn release` (`scripts/release.ts`). Once: `gh auth login`, and an `origin` remote that is the repo in `package.json`'s `homepage`. It takes about 10 minutes:
+Bump `version` in `package.json`, commit, then `yarn release` (`scripts/release.ts`). Once: `gh auth login` (for the release itself), and an `origin` remote with the SSH address of the repo in `package.json`'s `homepage` (`git@github.com:zordone/test-live.git`): git pushes with your SSH key, not with `gh`'s login. It takes about 10 minutes:
 
 1. **Preflight:** on `main` with nothing uncommitted, `origin` is that repo, `gh` is logged in, `origin/main` has nothing `main` lacks, and neither the tag `v<version>` nor its release exists.
 2. **FFmpeg's source code** for the GPL: `out/release/test-live-<version>-ffmpeg-sources.tar`, from the pinned and checked downloads cached in `vendor/ffmpeg-sources/` (about 300 MB, the first time). What's in it and why: [Licenses](licenses.md#ffmpeg-and-the-gpl).
