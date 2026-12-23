@@ -56,7 +56,6 @@ export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
               then pick the downloaded file.
             </li>
           </ol>
-          <span className="desc">From Android’s documentation; not tested yet.</span>
         </div>
       </div>
     </div>

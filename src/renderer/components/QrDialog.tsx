@@ -49,7 +49,7 @@ export function QrDialog({
           <h2 id="qr-title" className="t-h3">
             For other devices
           </h2>
-          <span className="desc">{channel.preset.name}: scan with a phone or tablet on the same network.</span>
+          <span className="desc">Scan with a phone or tablet on the same network.</span>
         </div>
         <button className="btn ghost icon-btn-lg" aria-label="Close" onClick={onClose}>
           <X size={18} aria-hidden />
