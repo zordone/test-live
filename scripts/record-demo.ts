@@ -133,7 +133,7 @@ async function injectStage(page: Page): Promise<void> {
       #demo-caption { position: absolute; left: 50%; bottom: 34px; transform: translate(-50%, 12px); opacity: 0;
         transition: opacity 350ms ease, transform 350ms ease; padding: 12px 22px; border-radius: 12px;
         background: rgba(9,16,14,.92); border: 1px solid rgba(172,243,208,.35); color: #e8f5ee;
-        font: 600 20px/1.3 Satoshi, -apple-system, sans-serif; white-space: nowrap; }
+        font: 600 20px/1.3 Manrope, -apple-system, sans-serif; white-space: nowrap; }
       #demo-caption.on { opacity: 1; transform: translate(-50%, 0); }
       .demo-light { position: absolute; top: 19px; width: 12px; height: 12px; border-radius: 50%; }`;
     d.head.append(style);

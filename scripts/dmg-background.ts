@@ -1,7 +1,7 @@
 // Renders the .dmg window's background, build/dmg-background.svg, to out/dmg/background.png (1×) and
 // background@2x.png (2×), which electron-builder combines into one Retina image (electron-builder.yml, dmg.background).
 // `yarn dist` runs it. Chromium draws it (the Electron in node_modules, in a hidden offscreen window), with the
-// app's own Satoshi font and Fredoka from build/fonts.
+// app's own Manrope font and Fredoka from build/fonts.
 //
 //   node scripts/dmg-background.ts
 import { execFile } from 'node:child_process';
@@ -22,11 +22,8 @@ const SIZE = { width: 540, height: 380 }; // the window, in points
 
 /** The page: the SVG inline (an <img> couldn't use web fonts), filling the window. */
 function page(svg: string): string {
-  const face = (file: string, weight: number) =>
-    `@font-face { font-family: Satoshi; font-weight: ${weight}; src: url(${pathToFileURL(path.join(fonts, file)).href}); }`;
   return `<!doctype html><meta charset="utf-8"><style>
-    ${face('Satoshi-Regular.otf', 400)}
-    ${face('Satoshi-Medium.otf', 500)}
+    @font-face { font-family: Manrope; font-weight: 200 800; src: url(${pathToFileURL(path.join(fonts, 'Manrope.ttf')).href}); }
     @font-face { font-family: Fredoka; font-weight: 300 700; src: url(${pathToFileURL(fredoka).href}); }
     html, body { margin: 0; overflow: hidden; }
     svg { display: block; width: 100vw; height: 100vh; }

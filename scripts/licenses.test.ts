@@ -14,11 +14,11 @@ describe('third-party licenses', () => {
     for (const name of Object.keys(pkg.dependencies)) expect(listed).toContain(name);
   });
 
-  it('has each package, FFmpeg, mkcert and Satoshi with its license text', async () => {
+  it('has each package, FFmpeg, mkcert and Manrope with its license text', async () => {
     const notice = await buildNotice(root, 'GPL NOTICE FROM FFMPEG');
     expect(notice).toContain('GPL NOTICE FROM FFMPEG');
     expect(notice).toContain('Copyright (c) 2018 The mkcert Authors');
-    expect(notice).toContain('Indian Type Foundry');
+    expect(notice).toContain('The Manrope Project Authors');
     for (const { name } of PACKAGES) {
       const pkg = JSON.parse(await readFile(path.join(root, 'node_modules', name, 'package.json'), 'utf8')) as {
         name: string;

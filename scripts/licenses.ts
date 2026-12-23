@@ -3,7 +3,7 @@
  * electron-builder copies to Test Live.app/Contents/Resources/licenses (`yarn dist` runs this first).
  *
  * What ships: FFmpeg + ffprobe and mkcert (vendor/), the player libraries on the test page, what Vite bundles into the
- * UI (React, Lucide, uqr, hls.js) and the Satoshi fonts. Electron and Chromium bring their own license files
+ * UI (React, Lucide, uqr, hls.js) and the Manrope font. Electron and Chromium bring their own license files
  * (LICENSE.electron.txt, LICENSES.chromium.html), which electron-builder adds to the app by itself.
  * The human-readable overview is docs/licenses.md.
  */
@@ -31,12 +31,6 @@ const FFMPEG_SOURCE = [
   'built with --enable-gpl --enable-version3: licensed under the GNU General Public License, version 3 or later.',
   'The full license: https://www.gnu.org/licenses/gpl-3.0.txt. The source code: https://ffmpeg.org/download.html',
   '(release 9.1); the build scripts: https://ffmpeg.martin-riedl.de. Test Live runs them as separate programs.',
-].join('\n');
-
-const SATOSHI = [
-  'Satoshi (the UI font), designed by Deni Anggara. Copyright 2017-2021 Indian Type Foundry. All rights reserved.',
-  'Satoshi is a trademark of the Indian Type Foundry. Free for personal and commercial use under the Fontshare terms:',
-  'https://fontshare.com/terms',
 ].join('\n');
 
 const rule = '='.repeat(100);
@@ -68,7 +62,8 @@ export async function buildNotice(root: string, ffmpegNotice: string): Promise<s
     };
     parts.push(section(`${pkg.name} ${pkg.version} (${pkg.license}), for ${why}`, await licenseText(dir)));
   }
-  parts.push(section('Satoshi', SATOSHI));
+  const manrope = await readFile(path.join(root, 'src', 'renderer', 'assets', 'fonts', 'Manrope-OFL.txt'), 'utf8');
+  parts.push(section('Manrope (OFL-1.1), the UI font, https://github.com/googlefonts/manrope', manrope));
   return parts.join('\n');
 }
 

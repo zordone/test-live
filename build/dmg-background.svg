@@ -7,7 +7,7 @@
     (dmg.contents: 140,165 and 400,165), so they stand on the hill against the dark sky, and their labels in black
     (light mode) or white (dark mode) fall on the hill, whose middle-tone green keeps both readable (~4.5:1).
     Finder's status bar covers the bottom ~30 pt. Colors: the app icon's #0BA77C, #092C24 and #ACF3D0, the app's
-    dark greens. Fonts: Fredoka (build/fonts, OFL) for the headline, the app's Satoshi for the note.
+    dark greens. Fonts: Fredoka (build/fonts, OFL) for the headline, the app's Manrope for the note.
   -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
@@ -59,7 +59,7 @@
   </text>
 
   <!-- The first launch (README, Install step 3), quiet, on the hill and clear of the status bar. -->
-  <g font-family="Satoshi" font-size="12.5" fill="#E3F1EA" text-anchor="middle">
+  <g font-family="Manrope" font-size="12.5" fill="#E3F1EA" text-anchor="middle">
     <text x="270" y="288" font-weight="500">macOS blocks Test Live the first time?</text>
     <text x="270" y="306" font-weight="400">Click Done, then System Settings → Privacy &amp; Security → Open Anyway.</text>
   </g>

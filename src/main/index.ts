@@ -198,7 +198,7 @@ app.setAboutPanelOptions({
   applicationName: APP_NAME,
   credits:
     'Segments are rendered with FFmpeg (GPL v3), certificates made with mkcert. Also includes hls.js, Shaka Player, ' +
-    'dash.js, React, Lucide, uqr and the Satoshi font. Their licenses: Test Live.app/Contents/Resources/licenses.',
+    'dash.js, React, Lucide, uqr and the Manrope font. Their licenses: Test Live.app/Contents/Resources/licenses.',
 });
 
 void app.whenReady().then(() => {

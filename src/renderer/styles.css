@@ -341,7 +341,7 @@ a,
 .subline {
   font-size: 14px;
   color: var(--fg-muted);
-  /* The uptime ticks every second: equal-width digits (Satoshi's tnum) keep the rest of the line still. */
+  /* The uptime ticks every second: equal-width digits (Manrope's tnum) keep the rest of the line still. */
   font-variant-numeric: tabular-nums;
 }
 .badge {

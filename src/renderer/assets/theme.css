@@ -2,30 +2,16 @@
    Theme — Colors & Typography
    ============================================================
    Forest-dark foundation with bright accent colors.
-   Typeface: Satoshi.
+   Typeface: Manrope.
    ============================================================ */
 
-/* ---------- Fonts (self-hosted OTF) ----------
-   Test Live: copied from the design canvas, with only the weights the app uses
-   (400, 500, 700). Satoshi is free for personal and commercial use (checked 2026-12-23). */
+/* ---------- Font (self-hosted) ----------
+   Manrope, the variable font (weights 200–800) from Google Fonts, under the SIL Open Font License 1.1.
+   Pinned in fonts/README.md; its license is fonts/Manrope-OFL.txt. */
 @font-face {
-  font-family: 'Satoshi';
-  src: url('fonts/Satoshi-Regular.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Satoshi';
-  src: url('fonts/Satoshi-Medium.otf') format('opentype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Satoshi';
-  src: url('fonts/Satoshi-Bold.otf') format('opentype');
-  font-weight: 700;
+  font-family: 'Manrope';
+  src: url('fonts/Manrope.ttf') format('truetype');
+  font-weight: 200 800;
   font-style: normal;
   font-display: swap;
 }
@@ -94,8 +80,7 @@
   /* ============================================================
      TYPOGRAPHY
      ============================================================ */
-  --font-sans:
-    'Satoshi', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-email: Arial, Helvetica, sans-serif; /* Per guidelines — email signatures */
 
   /* Weight stops actually used */
@@ -107,7 +92,7 @@
 
   /* Type scale (size / line-height) — from PDF p.14 */
   --t-hero-size: 48px;
-  --t-hero-lh: 52px; /* Satoshi Bold */
+  --t-hero-lh: 52px;
   --t-h1-size: 32px;
   --t-h1-lh: 36px;
   --t-h2-size: 24px;
