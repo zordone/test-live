@@ -1,6 +1,6 @@
-import { Check, Copy, QrCode as QrIcon, Settings } from 'lucide-react';
+import { AlertTriangle, Check, Copy, QrCode as QrIcon, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { baseUrl, streamUrls, type AddressMode } from '../../shared/format.ts';
+import { baseUrl, streamUrls, urlNotices, type AddressMode } from '../../shared/format.ts';
 import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
 import { Segmented } from './Controls.tsx';
 
@@ -70,6 +70,12 @@ export function StreamUrls({ channel, snapshot, mode, onMode, onHttpsSettings, o
           </div>
         );
       })}
+      {urlNotices(server, settings).map((n) => (
+        <p key={n} className="url-notice" role="status">
+          <AlertTriangle size={14} aria-hidden />
+          {n}
+        </p>
+      ))}
       <div className="url-foot">
         <span>{network ? 'On your network.' : 'Only on this Mac.'}</span>
         <button className="btn secondary btn-md" onClick={onHttpsSettings} title="HTTPS settings">

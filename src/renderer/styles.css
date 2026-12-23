@@ -426,6 +426,65 @@ a,
   line-height: 18px;
 }
 
+/* An app-level problem (FFmpeg, ports): what failed, what to do, Try again. Same tint as .error-banner. */
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgba(255, 107, 107, 0.12);
+  border: 1px solid rgba(255, 107, 107, 0.45);
+  font-size: 13px;
+  line-height: 18px;
+  color: #ffd1d1;
+  user-select: text;
+}
+.problem-icon {
+  flex: none;
+  color: #ff8f8f;
+  margin-top: 1px;
+}
+.problem-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.problem-text strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f5f5f5;
+}
+.problem-hint {
+  color: var(--fg-body);
+}
+.problem-hint code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: #f5f5f5;
+}
+.problem-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex: none;
+}
+/* Something about the URLs that is not as set (a taken port, HTTPS not working): amber, like an outage. */
+.url-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: 12px;
+  line-height: 16px;
+  color: #f8c886;
+}
+.url-notice svg {
+  flex: none;
+  margin-top: 1px;
+}
+
 /* ---------- preview */
 
 .preview {
@@ -1077,6 +1136,7 @@ a,
 }
 .port-status {
   display: flex;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 6px;
   font-size: 12px;
@@ -1091,6 +1151,9 @@ a,
 }
 .status-warn {
   background: #f4a942;
+}
+.status-idle {
+  background: rgba(245, 245, 245, 0.3);
 }
 .status-off {
   background: #ff6b6b;

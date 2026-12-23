@@ -4,7 +4,7 @@
 import type { ChannelPreset } from './channel-preset.ts';
 import type { EventType, LiveAction, LiveStatus } from './live-state.ts';
 
-/** Keep Mac awake (PLAN §2, App settings). The PowerManager that acts on it comes in M4. */
+/** Keep Mac awake (PLAN §2, App settings); main acts on it (src/main/keep-awake.ts). */
 export type KeepAwakeMode = 'off' | 'live' | 'players';
 
 export interface AppSettings {
@@ -41,6 +41,8 @@ export interface LiveView {
   /** Start of the open outage on air (ms), or null. */
   outageSince: number | null;
   players: number;
+  /** Why segments failed to render in the last half minute (FFmpeg), or null: players then get errors. */
+  renderError: string | null;
 }
 
 export type RunState = 'off' | 'starting' | 'on';
@@ -58,18 +60,30 @@ export interface ChannelView {
   error: string | null;
 }
 
+/** Why the streams can't run: the engine (FFmpeg) or the listeners (ports) failed. */
+export interface AppProblem {
+  kind: 'ffmpeg' | 'ports' | 'server';
+  title: string;
+  detail: string;
+  /** What to do about it. */
+  hint: string;
+}
+
 export interface ServerView {
   /** The engine and the listeners are up. */
   ready: boolean;
   /** Why they aren't, if they failed. */
-  error: string | null;
+  problem: AppProblem | null;
   /** The ports in use (https: null when HTTPS isn't running). */
   ports: { http: number; https: number | null };
   /** `<LocalHostName>.local` */
   hostname: string;
   /** The Mac's reachable IPv4 addresses, the primary one first. */
   addresses: string[];
+  /** Why HTTPS isn't running (the certificate could not be made), or null. */
   httpsError: string | null;
+  /** HTTPS runs, but its certificate couldn't be renewed for a new network address, or null. */
+  certError: string | null;
 }
 
 export interface CaView {
@@ -88,6 +102,8 @@ export interface AppSnapshot {
   server: ServerView;
   settings: AppSettings;
   ca: CaView;
+  /** Whether Test Live holds the Mac awake right now (the Keep awake setting). */
+  keepingAwake: boolean;
   versions: { app: string; ffmpeg: string | null };
 }
 
@@ -109,6 +125,8 @@ export interface TestLiveApi {
   setSettings(patch: Partial<AppSettings>): Promise<Result>;
   trustCa(): Promise<Result>;
   untrustCa(): Promise<Result>;
+  /** Tries again what failed: FFmpeg, the listeners or the HTTPS certificate. Running channels go on. */
+  retry(): Promise<Result>;
   copyText(text: string): Promise<void>;
 }
 
@@ -124,6 +142,7 @@ export const IPC = {
   setSettings: 'settings:set',
   trustCa: 'ca:trust',
   untrustCa: 'ca:untrust',
+  retry: 'app:retry',
   copyText: 'clipboard:write',
 } as const;
 

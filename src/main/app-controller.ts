@@ -2,26 +2,42 @@
 // M1/M2 built, wired the way `yarn engine` (src/engine/cli.ts) wires them. The UI talks to it through IPC (index.ts)
 // and sees it as an AppSnapshot. No Electron here, so it runs in unit tests.
 //
-// Persistence (presets and settings survive a restart) and the Keep awake PowerManager come in M4; until then both
-// live in memory, starting with the "Default" channel. Nothing starts by itself (PLAN §2, Launch).
+// Main loads the channels and settings (src/main/store.ts), hands them in, and saves them on `onStateChange`. Keep
+// awake is decided here (src/main/keep-awake.ts) and applied through an injected blocker (main: powerSaveBlocker).
+// Nothing starts by itself (PLAN §2, Launch).
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
 import { promisify } from 'node:util';
 import { resolveFfmpegPaths, resolveMkcertPath } from '../engine/binaries.ts';
 import { CertManager } from '../engine/certs.ts';
 import type { ChannelRuntime } from '../engine/channel-runtime.ts';
 import { Engine } from '../engine/engine.ts';
+import { FfmpegError } from '../engine/ffmpeg.ts';
 import type { PlayerAssets } from '../engine/player-assets.ts';
-import { StreamServer, type StreamServerOptions } from '../engine/server.ts';
+import { NoFreePortError, StreamServer, type StreamServerOptions } from '../engine/server.ts';
 import { applySettingsPatch, defaultSettings } from '../shared/app-settings.ts';
 import { defaultPreset, validatePreset, type ChannelPreset } from '../shared/channel-preset.ts';
 import { timelineLog } from '../shared/format.ts';
-import type { AppSettings, AppSnapshot, ChannelView, LiveView, LogEntry, Result, SaveMode } from '../shared/ipc.ts';
+import type {
+  AppProblem,
+  AppSettings,
+  AppSnapshot,
+  ChannelView,
+  LiveView,
+  LogEntry,
+  Result,
+  SaveMode,
+} from '../shared/ipc.ts';
 import { LIVE_ACTIONS, type LiveAction } from '../shared/live-state.ts';
+import { KeepAwake, type Activity, type Blocker } from './keep-awake.ts';
+import type { StoredState } from './store.ts';
 
 /** How many event log lines the UI gets per channel (the design shows the last few). */
 export const LOG_LINES = 3;
 /** History kept per channel for stopped runs (started / stopped lines and the events of earlier runs). */
 const HISTORY_LINES = 20;
+/** How long a failed segment render shows on its channel. */
+export const RENDER_ERROR_MS = 30_000;
 
 export interface AppControllerOptions {
   /** FFmpeg, ffprobe and mkcert (vendor/ in dev, <resources>/vendor packaged). */
@@ -31,9 +47,15 @@ export interface AppControllerOptions {
   /** The test page and its libraries. */
   player?: PlayerAssets;
   appVersion: string;
+  /** Packaged app (vs. the repo): changes what the error messages tell the user to do. */
+  packaged?: boolean;
   /** Initial channels; default: the "Default" channel. */
   presets?: ChannelPreset[];
   settings?: AppSettings;
+  /** Called after the channels or the settings changed (not on live events): main saves them. */
+  onStateChange?: (state: StoredState) => void;
+  /** Keep Mac awake: holds the Mac awake through this blocker per the setting. Off when not given (tests). */
+  keepAwake?: { blocker: Blocker; idleMs?: number };
   /** Off in tests that don't need HTTPS (no mkcert run). Default on. */
   https?: boolean;
   /** Overrides for the stream server (tests: network info, no network watch). */
@@ -59,10 +81,13 @@ export class AppController {
   private engine: Engine | null = null;
   private server: StreamServer | null = null;
   private certs: CertManager | null = null;
-  private serverError: string | null = null;
+  private problem: AppProblem | null = null;
   private ffmpegVersion: string | null = null;
   private trusted: boolean | null = null;
   private trustBusy = false;
+  private retrying: Promise<Result> | null = null;
+  private readonly keepAwake: KeepAwake | null;
+  private awakeTimer: NodeJS.Timeout | null = null;
 
   constructor(opts: AppControllerOptions) {
     this.opts = opts;
@@ -74,24 +99,60 @@ export class AppController {
       error: null,
       history: [],
     }));
+    this.keepAwake = opts.keepAwake
+      ? new KeepAwake({ blocker: opts.keepAwake.blocker, idleMs: opts.keepAwake.idleMs, now: () => this.now() })
+      : null;
   }
 
   /** Prepares the engine (FFmpeg) and starts the stream server. Channels stay off. */
   async init(): Promise<void> {
-    const { ffmpeg } = resolveFfmpegPaths(this.opts.vendorDir);
-    this.ffmpegVersion = await readFfmpegVersion(ffmpeg);
-    try {
-      this.engine = await Engine.create({ ffmpeg, font: process.env.FONT_PATH, log: this.log });
-    } catch (e) {
-      this.serverError = `FFmpeg could not run (${ffmpeg}): ${(e as Error).message}`;
-      this.log(this.serverError);
-      this.changed();
-      return;
-    }
+    if (this.keepAwake && !this.awakeTimer)
+      // Players come and go without a change the controller sees: look once a second.
+      this.awakeTimer = setInterval(() => this.updateKeepAwake(), 1000).unref();
+    await this.startEngine();
+    if (!this.engine) return;
     if (this.opts.https !== false)
       this.certs = new CertManager({ mkcert: resolveMkcertPath(this.opts.vendorDir), dir: this.opts.tlsDir });
     await this.startServer();
     void this.refreshTrust();
+  }
+
+  private async startEngine(): Promise<void> {
+    const ffmpegPath = resolveFfmpegPaths(this.opts.vendorDir).ffmpeg;
+    if (!isExecutable(ffmpegPath)) {
+      this.setProblem({
+        kind: 'ffmpeg',
+        title: 'FFmpeg is missing',
+        detail: `Test Live makes its streams with FFmpeg, and there is none at ${ffmpegPath}.`,
+        hint: this.ffmpegHint(),
+      });
+      return;
+    }
+    this.ffmpegVersion = await readFfmpegVersion(ffmpegPath);
+    try {
+      this.engine = await Engine.create({ ffmpeg: ffmpegPath, font: process.env.FONT_PATH, log: this.log });
+      this.problem = null;
+    } catch (e) {
+      this.setProblem({
+        kind: 'ffmpeg',
+        title: "FFmpeg doesn't work",
+        detail: `FFmpeg (${ffmpegPath}) failed: ${ffmpegReason(e)}`,
+        hint: this.ffmpegHint(),
+      });
+    }
+  }
+
+  private ffmpegHint(): string {
+    if (process.env.FFMPEG_PATH) return 'FFMPEG_PATH is set: check it or unset it, then try again.';
+    return this.opts.packaged
+      ? 'Reinstall Test Live from its .dmg, then try again.'
+      : 'Run `yarn fetch-binaries` in the repo, then try again.';
+  }
+
+  private setProblem(p: AppProblem): void {
+    this.problem = p;
+    this.log(`${p.title}: ${p.detail}`);
+    this.changed();
   }
 
   private async startServer(): Promise<void> {
@@ -106,17 +167,77 @@ export class AppController {
         log: this.log,
         ...this.opts.server,
       });
-      this.serverError = null;
+      this.problem = null;
     } catch (e) {
       this.server = null;
-      this.serverError = `The stream server could not start: ${(e as Error).message}`;
-      this.log(this.serverError);
+      if (e instanceof NoFreePortError)
+        this.setProblem({
+          kind: 'ports',
+          title: 'No free port',
+          detail: `Ports ${e.from} to ${e.to} are all taken, so the streams can't be served.`,
+          hint: 'Pick other ports in App settings, or quit the app that uses them.',
+        });
+      else
+        this.setProblem({
+          kind: 'server',
+          title: 'The stream server could not start',
+          detail: (e as Error).message,
+          hint: 'Try again. If it keeps failing, quit and reopen Test Live.',
+        });
     }
     this.changed();
   }
 
+  /**
+   * Tries again what failed: FFmpeg (the whole start-up), or the listeners and the HTTPS certificate (the server
+   * restarts on the same ports; running channels go on, players reconnect).
+   */
+  retry(): Promise<Result> {
+    this.retrying ??= (async (): Promise<Result> => {
+      if (!this.engine) await this.init();
+      else {
+        await this.server?.close();
+        this.server = null;
+        await this.startServer();
+        void this.refreshTrust();
+      }
+      return this.problem ? { ok: false, error: this.problem.title } : { ok: true };
+    })().finally(() => (this.retrying = null));
+    return this.retrying;
+  }
+
   private changed(): void {
+    this.updateKeepAwake();
     this.opts.onChange?.();
+  }
+
+  /** The channels and settings changed: main saves them. */
+  private stateChanged(): void {
+    this.opts.onStateChange?.(this.state());
+  }
+
+  /** What is stored between launches (never which channels run). */
+  state(): StoredState {
+    return { presets: this.entries.map((e) => structuredClone(e.preset)), settings: structuredClone(this.settings) };
+  }
+
+  // ---------- keep awake
+
+  /** Channels running and players watching them, across all channels (the preview excluded). */
+  activity(): Activity {
+    const rts = this.engine?.channels() ?? [];
+    const now = this.now();
+    return { running: rts.length, players: rts.reduce((n, rt) => n + rt.players.count(now), 0) };
+  }
+
+  private updateKeepAwake(): void {
+    if (!this.keepAwake) return;
+    const was = this.keepAwake.awake;
+    const now = this.keepAwake.update(this.settings.keepAwake, this.activity());
+    if (now !== was) {
+      this.log(now ? 'keeping the Mac awake' : 'the Mac may sleep again');
+      this.opts.onChange?.();
+    }
   }
 
   // ---------- channels
@@ -141,7 +262,8 @@ export class AppController {
   async startChannel(id: unknown): Promise<Result> {
     const e = this.entry(id);
     if (!e) return { ok: false, error: 'No such channel.' };
-    if (!this.engine || !this.server) return { ok: false, error: this.serverError ?? 'The engine is not ready yet.' };
+    if (!this.engine || !this.server)
+      return { ok: false, error: this.problem?.title ?? 'The engine is not ready yet.' };
     if (this.runtime(e.preset.id) || e.starting) return { ok: true };
     e.starting = true;
     e.error = null;
@@ -197,6 +319,7 @@ export class AppController {
     const rt = this.runtime(e.preset.id);
     if (rt) rt.preset.name = v.preset.name;
     this.changed();
+    this.stateChanged();
     if (mode === 'save') return { ok: true };
     if (mode === 'restart') this.stopChannel(e.preset.id);
     return this.startChannel(e.preset.id);
@@ -208,6 +331,7 @@ export class AppController {
     this.stopChannel(id);
     this.entries.splice(i, 1);
     this.changed();
+    this.stateChanged();
     return { ok: true };
   }
 
@@ -220,12 +344,13 @@ export class AppController {
       r.settings.ports.http !== this.settings.ports.http || r.settings.ports.https !== this.settings.ports.https;
     this.settings = r.settings;
     this.changed();
+    this.stateChanged();
     if (portsChanged && this.engine) {
       // Rebind the listeners on the new ports; running channels go on (players need the new URLs).
       await this.server?.close();
       this.server = null;
       await this.startServer();
-      if (!this.server) return { ok: false, error: this.serverError ?? 'The stream server could not start.' };
+      if (!this.server) return { ok: false, error: this.problem?.detail ?? 'The stream server could not start.' };
     }
     return { ok: true };
   }
@@ -287,6 +412,7 @@ export class AppController {
       liveSince: lastGoLive ? tl.segStartMs(lastGoLive.seg) : rt.startedAtMs,
       outageSince: st.onAir === 'outage' && lastOutage ? tl.segStartMs(lastOutage.seg) : null,
       players: st.players,
+      renderError: renderError(rt, now),
     };
   }
 
@@ -316,28 +442,74 @@ export class AppController {
       channels: this.entries.map((e) => this.channelView(e)),
       server: {
         ready: s !== null,
-        error: this.serverError,
+        problem: this.problem,
         ports: s ? { http: s.ports.http, https: s.ports.https } : { http: this.settings.ports.http, https: null },
         hostname: s?.network.hostname ?? '',
         addresses: s?.network.addresses ?? [],
         httpsError: s ? s.httpsError : null,
+        certError: s ? s.certError : null,
       },
       settings: structuredClone(this.settings),
       ca: { name: this.certs?.caName() ?? null, trustedOnMac: this.trusted, busy: this.trustBusy },
+      keepingAwake: this.keepAwake?.awake ?? false,
       versions: { app: this.opts.appVersion, ffmpeg: this.ffmpegVersion },
     };
   }
 
-  /** Whether any channel is running (M4: ⌘Q confirms then). */
-  anyRunning(): boolean {
-    return (this.engine?.channels().length ?? 0) > 0;
+  /** The names of the running channels (⌘Q confirms when there are any). */
+  runningNames(): string[] {
+    return this.entries.filter((e) => this.runtime(e.preset.id)).map((e) => e.preset.name);
   }
 
+  /** Stops every channel and the server, and lets the Mac sleep again. */
   async close(): Promise<void> {
+    if (this.awakeTimer) clearInterval(this.awakeTimer);
+    this.awakeTimer = null;
+    this.keepAwake?.release();
     await this.server?.close();
     this.server = null;
     this.engine?.close();
     this.engine = null;
+  }
+}
+
+/** A failed segment render in the last RENDER_ERROR_MS, as the channel shows it. */
+function renderError(rt: ChannelRuntime, now: number): string | null {
+  const f = rt.stats.lastRenderFailure;
+  if (!f || now - f.atMs > RENDER_ERROR_MS) return null;
+  return `Segments fail to render, so players get errors. FFmpeg: ${shortReason(f.message)}`;
+}
+
+/** The useful end of an FFmpeg failure: its last stderr line, without the binary's path. */
+function ffmpegReason(e: unknown): string {
+  if (e instanceof FfmpegError && e.stderr.trim()) return lastLine(e.stderr);
+  return shortReason((e as Error).message);
+}
+
+function shortReason(message: string): string {
+  // "<path> exited with 1: a | b | c" → "c"; "cannot run <path>: spawn … ENOENT" stays as it is.
+  const m = /exited with (\d+|null): (.*)$/s.exec(message);
+  if (m) return m[2]!.split(' | ').at(-1)!.trim() || `exit code ${m[1]}`;
+  return message;
+}
+
+function lastLine(text: string): string {
+  return (
+    text
+      .trim()
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .at(-1) ?? ''
+  );
+}
+
+function isExecutable(file: string): boolean {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
   }
 }
 

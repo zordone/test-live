@@ -1,18 +1,25 @@
-// Smoke test of the Electron app with Playwright (PLAN M3): start Default → program change → outage on/off → end →
+// Smoke test of the Electron app with Playwright (PLAN M3, M4): start Default → program change → outage on/off → end →
 // go live → add a channel with DVR on → start it. Along the way it checks that the preview plays (and plays again
-// after Go live), that it doesn't count as a player, "Save and restart" on a live channel, the network URLs, and that
-// a relaunch restores the window's place. It saves screenshots of every screen for the design review.
+// after Go live), that it doesn't count as a player, "Save and restart" on a live channel and the network URLs. Then
+// the app lifecycle (M4): closing the window keeps the streams running and the Dock icon reopens it, ⌘Q asks while
+// channels run (Cancel keeps them, Quit stops them), a relaunch restores the window's place, the channels and the
+// settings with nothing running, Keep awake in all three modes (`pmset -g assertions`, the "no players" time
+// shortened), and the error states: FFmpeg missing, a taken port, no free port (then Try again), no certificate.
+// It saves screenshots of every screen for the design review.
 //
 //   yarn test:smoke                     builds the app, then runs this
 //   node tests/integration/app-smoke.ts [--shots <dir>]   (default out/screenshots; needs `electron-vite build`)
 //
-// The app runs with a temporary userData folder (TEST_LIVE_USER_DATA): its own CA in a temporary folder, never the
-// keychain. Ports: 7357/7358, or the next free ones when another instance runs.
+// The app runs with temporary userData folders (TEST_LIVE_USER_DATA): its own CA in a temporary folder, never the
+// keychain. Ports: 7357/7358, or the next free ones when another instance runs. The error states use a vendor folder
+// without FFmpeg or mkcert (TEST_LIVE_VENDOR_DIR) and ports the test holds itself.
+import { execFile, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { _electron as electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
 import { sleep } from './lib.ts';
 
@@ -24,7 +31,13 @@ const shotsDir = values.shots;
 fs.mkdirSync(shotsDir, { recursive: true });
 
 const electronBin = createRequire(import.meta.url)('electron') as string;
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'test-live-smoke-'));
+const tempDirs: string[] = [];
+const tempDir = (what: string) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), `test-live-smoke-${what}-`));
+  tempDirs.push(d);
+  return d;
+};
+const userData = tempDir('main');
 
 let passed = 0;
 function ok(what: string): void {
@@ -83,7 +96,8 @@ async function previewPlays(page: Page, what: string, timeoutMs = 60_000): Promi
   );
 }
 
-async function run(app: ElectronApplication): Promise<void> {
+/** Runs the main story. Ends with Default stopped and "DVR 30" live; returns DVR 30's network HLS URL (plain HTTP). */
+async function run(app: ElectronApplication): Promise<string> {
   const page = await app.firstWindow();
   page.on('console', (m) => {
     if (m.type() === 'error') console.log(`  [renderer] ${m.text()}`);
@@ -237,6 +251,7 @@ async function run(app: ElectronApplication): Promise<void> {
   await button('Stop').click();
   await waitText('Default stops', badge, 'Off air');
   ok('Stop → Off air');
+  return lanHls;
 }
 
 const PLACE = { x: 140, y: 90, width: 1100, height: 760 };
@@ -266,22 +281,299 @@ async function checkPlace(app: ElectronApplication): Promise<void> {
   ok("a relaunch restores the window's size and place");
 }
 
-const launch = () =>
-  electron.launch({
+const playlistOk = async (url: string) => {
+  const r = await fetch(url, { headers: { 'User-Agent': 'smoke-player' } });
+  return r.ok && (await r.text()).startsWith('#EXTM3U');
+};
+
+/** Closing the window keeps the app and its streams running; the Dock icon ("activate") brings the window back. */
+async function closeAndReopen(app: ElectronApplication, lanHls: string): Promise<Page> {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  await until(
+    'the window is closed',
+    async () => (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 0,
+  );
+  await sleep(1500);
+  if (!(await app.evaluate(({ app }) => app.isReady()))) throw new Error('the app quit with its window');
+  if (!(await playlistOk(lanHls))) throw new Error(`${lanHls} stopped with the window`);
+  ok('closing the window keeps the app running, and the streams with it');
+  const next = app.waitForEvent('window');
+  await app.evaluate(({ app }) => app.emit('activate'));
+  const page = await next;
+  await page
+    .getByRole('button', { name: /^DVR 30/ })
+    .locator('.dot-live')
+    .waitFor();
+  ok('the Dock icon reopens the window, the channel still live');
+  return page;
+}
+
+/** Answers the ⌘Q question with `answer` (0 Quit, 1 Cancel) and records what was asked. */
+async function answerQuit(app: ElectronApplication, answer: 0 | 1): Promise<void> {
+  await app.evaluate(({ dialog }, a) => {
+    const g = globalThis as { asked?: string[] };
+    g.asked ??= [];
+    dialog.showMessageBox = (...args: unknown[]) => {
+      g.asked!.push((args.at(-1) as { detail: string }).detail);
+      return Promise.resolve({ response: a, checkboxChecked: false });
+    };
+  }, answer);
+}
+const asked = (app: ElectronApplication) => app.evaluate(() => (globalThis as { asked?: string[] }).asked ?? []);
+
+/** Waits until the app's process has exited (Playwright's close() returns when its connection closes). */
+async function exited(app: ElectronApplication, timeoutMs = 15_000): Promise<void> {
+  const p = processOf(app);
+  await until('the app exits', () => Promise.resolve(p.exitCode !== null || p.signalCode !== null), timeoutMs);
+}
+
+/** ⌘Q while a channel runs asks first: Cancel keeps everything running, Quit stops the streams and exits. */
+async function quitAsks(app: ElectronApplication, lanHls: string): Promise<void> {
+  await answerQuit(app, 1);
+  await app.evaluate(({ app }) => app.quit());
+  const q = await until('the quit question', async () => {
+    const a = await asked(app);
+    return a.length ? a : null;
+  });
+  const want = '“DVR 30” is running. Quitting stops it, and players lose the stream.';
+  if (q[0] !== want) throw new Error(`asked "${q[0]}"`);
+  await sleep(1000);
+  if (!(await playlistOk(lanHls))) throw new Error('Cancel stopped the stream');
+  ok('⌘Q with a channel running asks first; Cancel keeps it running');
+  await answerQuit(app, 0);
+  await app.close();
+  await exited(app);
+  const gone = await fetch(lanHls).then(
+    () => false,
+    () => true,
+  );
+  if (!gone) throw new Error(`${lanHls} still answers after Quit`);
+  ok('Quit stops the streams and the app');
+}
+
+/** After a relaunch: the channels and settings are back, and nothing runs. */
+async function checkPersisted(app: ElectronApplication): Promise<void> {
+  const page = await app.firstWindow();
+  const badge = page.getByTestId('status-badge');
+  const dvr = page.getByRole('button', { name: /^DVR 30/ });
+  await dvr.waitFor();
+  const names = await page.locator('.channel-name').allTextContents();
+  if (names.join(',') !== 'Default,DVR 30') throw new Error(`channels after relaunch: ${names.join(', ')}`);
+  if ((await page.locator('.dot-live, .dot-outage, .dot-ended').count()) !== 0)
+    throw new Error('a channel runs after the relaunch');
+  await dvr.click();
+  await waitText('DVR 30 is off air', badge, 'Off air');
+  const facts = await textOf(page.locator('.facts dd').first());
+  if (facts !== 'On · 30 min window') throw new Error(`DVR card says "${facts}"`);
+  await waitText('HTTPS is still on', page.getByTestId('url-hls'), /^https:\/\/localhost:/);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const segment = page.getByRole('button', { name: 'Segment #' });
+  if ((await segment.getAttribute('aria-pressed')) !== 'true') throw new Error('Segment # is off again');
+  await page.keyboard.press('Escape');
+  const stored = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')) as { version: number };
+  if (stored.version !== 1) throw new Error('settings.json has no version');
+  ok('a relaunch restores the channels and settings (DVR 30 with DVR and Segment #, HTTPS on), all off air');
+}
+
+const execFileP = promisify(execFile);
+/** Whether the app's main process holds the Mac awake (powerSaveBlocker → NoIdleSleepAssertion "Electron"). */
+async function holdsAwake(pid: number): Promise<boolean> {
+  const { stdout } = await execFileP('pmset', ['-g', 'assertions']);
+  return stdout.split('\n').some((l) => l.includes(`pid ${pid}(`) && l.includes('NoIdleSleepAssertion'));
+}
+
+/** Keep Mac awake in all three modes, checked with `pmset -g assertions`; the "no players" time is 6 s here. */
+async function keepAwake(): Promise<void> {
+  const app = await launch(tempDir('awake'), { TEST_LIVE_KEEP_AWAKE_IDLE_MS: '6000' });
+  try {
+    const pid = processOf(app).pid!;
+    const page = await app.firstWindow();
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const awake = (want: boolean, what: string, ms = 10_000) =>
+      until(what, async () => (await holdsAwake(pid)) === want, ms);
+    await until('the server is up', async () => await button('Start').isEnabled());
+    if (await holdsAwake(pid)) throw new Error('awake with nothing running');
+
+    // While players are watching (the default): a start counts, then 6 s without players lets the Mac sleep.
+    await button('Start').click();
+    await waitText('Default goes live', page.getByTestId('status-badge'), 'Live', 30_000);
+    await awake(true, 'a start keeps the Mac awake');
+    await awake(false, 'no players for 6 s lets the Mac sleep (the preview is not a player)', 20_000);
+    ok('While players are watching: awake after a start, asleep after the no-players time (preview excluded)');
+    const url = await textOf(page.getByTestId('url-hls'));
+    if (!(await playlistOk(url))) throw new Error(`${url} does not play`);
+    await awake(true, 'a player keeps the Mac awake again');
+    ok('…and a player keeps it awake again');
+
+    await page.getByRole('button', { name: 'App settings' }).click();
+    await waitText('the status shows it', page.getByTestId('keep-awake-status'), 'Keeping your Mac awake now.');
+    await shot(page, '11-app-settings-keep-awake');
+    const option = (title: string) => page.locator('.option-title', { hasText: new RegExp(`^${title}$`) });
+    await option('Off').click();
+    await awake(false, 'Off lets the Mac sleep');
+    ok('Off: never holds the Mac awake');
+    await option('While a channel is live').click();
+    await awake(true, 'While a channel is live holds it');
+    await page.keyboard.press('Escape');
+    await button('Stop').click();
+    await awake(false, 'stopping every channel lets the Mac sleep');
+    ok('While a channel is live: awake until every channel stops');
+  } finally {
+    await quit(app);
+  }
+}
+
+/** Holds `count` ports from `start` on (any free run of them when start is 0), as another app would. */
+async function holdPorts(count: number): Promise<{ from: number; close: () => Promise<void> }> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const from = 20_000 + Math.floor(Math.random() * 20_000);
+    const servers: net.Server[] = [];
+    try {
+      for (let p = from; p < from + count; p++) {
+        const srv = net.createServer();
+        await new Promise<void>((resolve, reject) => {
+          srv.once('error', reject);
+          srv.listen({ port: p, host: '::', ipv6Only: false }, resolve);
+        });
+        servers.push(srv);
+      }
+      const close = () => Promise.all(servers.map((x) => new Promise((r) => x.close(r)))).then(() => {});
+      return { from, close };
+    } catch {
+      await Promise.all(servers.map((x) => new Promise((r) => x.close(r))));
+    }
+  }
+  throw new Error('could not find free ports to hold');
+}
+
+/** A userData folder whose settings.json already holds these settings (the Default channel, off air). */
+function userDataWith(what: string, settings: object): string {
+  const dir = tempDir(what);
+  const channels = [
+    {
+      id: 'default',
+      name: 'Default',
+      dvr: { enabled: false, windowMinutes: 30 },
+      overlay: { clock: true, rendition: true, program: true, segment: false },
+      segmentDuration: 6,
+      frameRate: 30,
+      renditions: ['1080p', '720p', '540p', '360p'],
+    },
+  ];
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ version: 1, channels, settings }));
+  return dir;
+}
+
+/** The error states, each in its own app: what the user sees, and that it says what to do. */
+async function errorStates(): Promise<void> {
+  const vendor = path.join(root, 'vendor');
+  const noBinaries = { FFMPEG_PATH: '', FFPROBE_PATH: '', MKCERT_PATH: '' };
+
+  // FFmpeg missing: a vendor folder without it.
+  let app = await launch(tempDir('noffmpeg'), { ...noBinaries, TEST_LIVE_VENDOR_DIR: tempDir('vendor-empty') });
+  try {
+    const page = await app.firstWindow();
+    const problem = page.getByTestId('problem');
+    await waitText('the FFmpeg problem shows', problem, /FFmpeg is missing.*yarn fetch-binaries/);
+    if (await page.getByRole('button', { name: 'Start', exact: true }).isEnabled()) throw new Error('Start is enabled');
+    await shot(page, '12-error-ffmpeg-missing');
+    ok('FFmpeg missing: says so, where it looked and what to do; Start is off');
+  } finally {
+    await quit(app);
+  }
+
+  // No mkcert (no certificate, so no HTTPS) and the HTTP port taken by another app.
+  const noMkcert = tempDir('vendor-nomkcert');
+  for (const b of ['ffmpeg', 'ffprobe']) fs.symlinkSync(path.join(vendor, b), path.join(noMkcert, b));
+  const held = await holdPorts(1);
+  app = await launch(
+    userDataWith('https', { keepAwake: 'off', https: true, ports: { http: held.from, https: held.from + 40 } }),
+    { ...noBinaries, TEST_LIVE_VENDOR_DIR: noMkcert },
+  );
+  try {
+    const page = await app.firstWindow();
+    const card = page.getByRole('region', { name: 'Stream URLs' });
+    await waitText(
+      'the port notice',
+      card,
+      new RegExp(`Port ${held.from} is taken, so these URLs use ${held.from + 1}`),
+    );
+    await waitText('the HTTPS notice', card, /HTTPS isn't working, so these URLs use plain HTTP/);
+    await waitText('plain HTTP URLs', page.getByTestId('url-hls'), new RegExp(`^http://localhost:${held.from + 1}/`));
+    await shot(page, '13-error-port-taken-no-https');
+    ok('a taken port and HTTPS not working: the Stream URLs card says so, the URLs use what works');
+    await page.getByRole('button', { name: 'HTTPS off', exact: true }).click();
+    await page.getByText(/^HTTPS isn't working: Could not create the HTTPS certificate: mkcert is missing/).waitFor();
+    await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+    await shot(page, '14-error-https-app-settings');
+    ok('the certificate problem shows in App settings, with Try again');
+  } finally {
+    await quit(app);
+    await held.close();
+  }
+
+  // No free port at all: then the ports come free and Try again starts the server.
+  const block = await holdPorts(20);
+  app = await launch(
+    userDataWith('ports', { keepAwake: 'off', https: false, ports: { http: block.from, https: block.from + 40 } }),
+  );
+  try {
+    const page = await app.firstWindow();
+    const problem = page.getByTestId('problem');
+    await waitText('the port problem shows', problem, new RegExp(`No free port.*${block.from} to ${block.from + 19}`));
+    await problem.getByRole('button', { name: 'App settings', exact: true }).waitFor();
+    await shot(page, '15-error-no-free-port');
+    await block.close();
+    await problem.getByRole('button', { name: 'Try again', exact: true }).click();
+    await problem.waitFor({ state: 'detached' });
+    await until('Start is enabled', () => page.getByRole('button', { name: 'Start', exact: true }).isEnabled());
+    ok('no free port: says so with App settings and Try again; Try again recovers once a port is free');
+  } finally {
+    await quit(app);
+  }
+}
+
+/** Each app's process, kept at launch: Playwright's app.process() throws once its connection is closed. */
+const processes = new WeakMap<ElectronApplication, ChildProcess>();
+const processOf = (app: ElectronApplication) => processes.get(app)!;
+
+async function launch(dir: string, env: Record<string, string> = {}): Promise<ElectronApplication> {
+  const app = await electron.launch({
     executablePath: electronBin,
     args: [root],
-    env: { ...process.env, TEST_LIVE_USER_DATA: userData, ELECTRON_RENDERER_URL: '' },
+    env: { ...process.env, TEST_LIVE_USER_DATA: dir, ELECTRON_RENDERER_URL: '', ...env },
   });
+  processes.set(app, app.process());
+  return app;
+}
 
-let app = await launch();
+/** Quits for good: answers the ⌘Q question with Quit if it comes, and makes sure the process is gone. */
+async function quit(app: ElectronApplication): Promise<void> {
+  const p = processOf(app);
+  if (p.exitCode !== null || p.signalCode !== null) return;
+  try {
+    await answerQuit(app, 0);
+    await app.close();
+    await exited(app);
+  } catch {
+    p.kill('SIGKILL');
+  }
+}
+
+let app = await launch(userData);
 let failed = false;
 try {
   console.log('Test Live smoke test');
-  await run(app);
+  const lanHls = await run(app);
   await moveWindow(app);
-  await app.close();
-  app = await launch();
+  await closeAndReopen(app, lanHls);
+  await quitAsks(app, lanHls);
+  app = await launch(userData);
   await checkPlace(app);
+  await checkPersisted(app);
+  await quit(app);
+  await keepAwake();
+  await errorStates();
 } catch (e) {
   failed = true;
   console.error(`  ✗ ${(e as Error).message}`);
@@ -291,8 +583,8 @@ try {
     // the window may be gone
   }
 } finally {
-  await app.close();
-  fs.rmSync(userData, { recursive: true, force: true });
+  await quit(app);
+  for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true });
 }
 console.log(`${passed} checks passed${failed ? ', then a failure' : ''}. Screenshots: ${shotsDir}`);
 process.exit(failed ? 1 : 0);

@@ -1,4 +1,4 @@
-import { QrCode as QrIcon, ShieldCheck, X } from 'lucide-react';
+import { QrCode as QrIcon, RotateCw, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isValidPort, PORT_RANGE } from '../../shared/app-settings.ts';
 import type { AppSnapshot, KeepAwakeMode } from '../../shared/ipc.ts';
@@ -78,7 +78,7 @@ function Ports({ snapshot }: { snapshot: AppSnapshot }) {
           <PortStatus
             wanted={settings.ports.https}
             actual={ready ? server.ports.https : null}
-            offReason={ready ? `Off: ${server.httpsError ?? 'HTTPS is not running'}` : undefined}
+            offReason={ready ? (server.httpsError ? "Off: HTTPS isn't working (below)" : 'Off') : undefined}
           />
         </div>
       </div>
@@ -92,6 +92,24 @@ function Ports({ snapshot }: { snapshot: AppSnapshot }) {
         </span>
       )}
     </div>
+  );
+}
+
+/** Try again for HTTPS: restarts the listeners, which makes the certificate again (channels keep running). */
+function RetryHttps() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="btn secondary btn-md"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void window.testLive.retry().finally(() => setBusy(false));
+      }}
+    >
+      <RotateCw size={14} aria-hidden />
+      {busy ? 'Trying…' : 'Try again'}
+    </button>
   );
 }
 
@@ -159,6 +177,8 @@ function Https({
   const { settings, server, ca } = snapshot;
   const available = !server.ready || server.ports.https !== null;
   const on = settings.https && available;
+  // HTTPS couldn't start (the certificate), or runs with a certificate that missed a network change.
+  const problem = !available ? server.httpsError : on ? server.certError : null;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (flash) section.current?.scrollIntoView({ block: 'nearest' });
@@ -176,11 +196,7 @@ function Https({
           <span id="as-https" className="section-title-bold">
             HTTPS
           </span>
-          <span className="desc">
-            {available
-              ? 'Only needed when the page that plays the stream is on HTTPS.'
-              : `Not available: ${server.httpsError ?? 'HTTPS is not running'}.`}
-          </span>
+          <span className="desc">Only needed when the page that plays the stream is on HTTPS.</span>
         </div>
         <button
           className="switch"
@@ -194,6 +210,21 @@ function Https({
           <span className="knob" />
         </button>
       </div>
+      {server.ready && (problem || !available) && (
+        <div className="panel">
+          <div className="panel-text">
+            <span className="field-error" role="alert">
+              {available ? problem : `HTTPS isn't working: ${problem ?? 'it is not running'}`}
+            </span>
+            <span className="desc">
+              {available
+                ? 'Devices on the new address get a certificate warning until it is renewed.'
+                : 'Stream URLs use plain HTTP until it works.'}
+            </span>
+          </div>
+          <RetryHttps />
+        </div>
+      )}
       {(on || ca.trustedOnMac) && <MacTrust snapshot={snapshot} />}
       {on && (
         <div className="panel">
@@ -249,6 +280,12 @@ export function AppSettingsDialog({ snapshot, scrollTo, onDeviceSetup, onClose }
               </span>
             </label>
           ))}
+          {settings.keepAwake !== 'off' && (
+            <span className="port-status" data-testid="keep-awake-status">
+              <span className={snapshot.keepingAwake ? 'status-dot' : 'status-dot status-idle'} />
+              {snapshot.keepingAwake ? 'Keeping your Mac awake now.' : 'Your Mac can sleep now.'}
+            </span>
+          )}
         </fieldset>
 
         {/* Re-created when the saved ports change, so the fields show what is in use. */}

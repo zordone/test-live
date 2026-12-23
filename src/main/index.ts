@@ -1,10 +1,24 @@
-import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, screen, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  powerMonitor,
+  powerSaveBlocker,
+  screen,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import path from 'node:path';
 import { devPlayerAssets, packagedPlayerAssets } from '../engine/player-assets.ts';
 import { APP_NAME } from '../shared/app-info.ts';
 import { IPC, type SaveMode } from '../shared/ipc.ts';
 import { AppController } from './app-controller.ts';
+import type { Blocker } from './keep-awake.ts';
 import { vendorDir } from './paths.ts';
+import { QUIT_BUTTONS, quitPrompt } from './quit.ts';
+import { loadState, saveState } from './store.ts';
 import { loadWindowState, placeWindow, saveWindowState } from './window-state.ts';
 import { mainWindowOptions, WINDOW_SIZE } from './window.ts';
 
@@ -18,12 +32,42 @@ nativeTheme.themeSource = 'dark';
 const devServerUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
 let win: BrowserWindow | null = null;
 
+// Channels and settings from the last run (<userData>/settings.json); the first run gets "Default". Nothing starts.
+const userData = app.getPath('userData');
+const stored = loadState(userData);
+for (const p of stored.problems) console.warn(`settings: ${p}`);
+
+/** Keep Mac awake: the app (and its streams) keep running while the Mac would otherwise idle-sleep. */
+let blockerId: number | null = null;
+const blocker: Blocker = {
+  start: () => {
+    blockerId ??= powerSaveBlocker.start('prevent-app-suspension');
+  },
+  stop: () => {
+    if (blockerId !== null) powerSaveBlocker.stop(blockerId);
+    blockerId = null;
+  },
+};
+// The smoke test shortens the 30 min "no players" timeout.
+const idleMs = Number(process.env.TEST_LIVE_KEEP_AWAKE_IDLE_MS) || undefined;
+
 const controller = new AppController({
   vendorDir: vendorDir(),
-  tlsDir: path.join(app.getPath('userData'), 'tls'),
+  tlsDir: path.join(userData, 'tls'),
   player: app.isPackaged ? packagedPlayerAssets(process.resourcesPath) : devPlayerAssets(app.getAppPath()),
   appVersion: app.getVersion(),
+  packaged: app.isPackaged,
+  presets: stored.presets,
+  settings: stored.settings,
+  keepAwake: { blocker, idleMs },
   onChange: () => pushSnapshot(),
+  onStateChange: (state) => {
+    try {
+      saveState(userData, state);
+    } catch (err) {
+      console.error('Could not save the channels and settings:', err);
+    }
+  },
 });
 
 // The UI gets a fresh snapshot after every change (batched) and once a second (timers, players, the live edge).
@@ -40,7 +84,6 @@ setInterval(pushSnapshot, 1000).unref();
 
 function createWindow(): void {
   // Reopen where it was last time, if that place is still on a screen.
-  const userData = app.getPath('userData');
   const place = placeWindow(
     loadWindowState(userData),
     screen.getAllDisplays().map((d) => d.workArea),
@@ -112,11 +155,36 @@ handle(IPC.deleteChannel, (id: unknown) => controller.deleteChannel(id));
 handle(IPC.setSettings, (patch: unknown) => controller.setSettings(patch));
 handle(IPC.trustCa, () => controller.trustCa());
 handle(IPC.untrustCa, () => controller.untrustCa());
+handle(IPC.retry, () => controller.retry());
 handle(IPC.copyText, async (text: unknown) => {
   if (typeof text === 'string') await clipboard.writeText(text);
 });
 
-// Stop the streams and the server before quitting. (M4 adds the confirmation when channels are live.)
+// Closing the window keeps the app, and its streams, running in the Dock; clicking the Dock icon reopens the window.
+app.on('window-all-closed', () => {});
+
+// ⌘Q (or Quit from the Dock) asks first when channels are running: quitting stops them.
+let quitConfirmed = false;
+let confirming = false;
+app.on('before-quit', (e) => {
+  const running = controller.runningNames();
+  if (quitConfirmed || running.length === 0) return;
+  e.preventDefault();
+  if (confirming) return;
+  confirming = true;
+  const prompt = quitPrompt(running);
+  const options = { type: 'question' as const, buttons: [...QUIT_BUTTONS], defaultId: 0, cancelId: 1, ...prompt };
+  const parent = win && !win.isDestroyed() ? win : null;
+  void (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options))
+    .then(({ response }) => {
+      if (response !== 0) return;
+      quitConfirmed = true;
+      app.quit();
+    })
+    .finally(() => (confirming = false));
+});
+
+// Stop the streams and the server before quitting.
 let closing = false;
 app.on('will-quit', (e) => {
   if (closing) return;
@@ -126,6 +194,8 @@ app.on('will-quit', (e) => {
 });
 
 void app.whenReady().then(() => {
+  // Shutting down or logging out: no question, just stop everything.
+  powerMonitor.on('shutdown', () => (quitConfirmed = true));
   createWindow();
   // The engine needs a moment (FFmpeg prepares the audio); the window shows its state meanwhile.
   void controller.init();

@@ -1,7 +1,7 @@
 // Text the UI shows, kept out of the components so it can be unit-tested: preset summaries, durations, the event log
 // and the stream URLs.
 import { RENDITION_LADDER, type ChannelPreset } from './channel-preset.ts';
-import type { LogEntry, ServerView, TimelineEventLike } from './ipc.ts';
+import type { AppSettings, LogEntry, ServerView, TimelineEventLike } from './ipc.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -134,4 +134,25 @@ export function streamUrls(base: string, channelId: string): { hls: string; dash
  */
 export function deviceHost(server: Pick<ServerView, 'addresses' | 'hostname'>): string {
   return server.addresses[0] ?? server.hostname;
+}
+
+/**
+ * What the Stream URLs card should say about its URLs: a preferred port that was taken (the URLs use another one),
+ * HTTPS that is switched on but not running (the URLs fall back to plain HTTP), or a certificate that doesn't cover the
+ * Mac's new address. Nothing while the server is down: the app's problem banner covers that.
+ */
+export function urlNotices(
+  server: Pick<ServerView, 'ready' | 'ports' | 'httpsError' | 'certError'>,
+  settings: Pick<AppSettings, 'https' | 'ports'>,
+): string[] {
+  if (!server.ready) return [];
+  const out: string[] = [];
+  const https = settings.https && server.ports.https !== null;
+  if (settings.https && !https) out.push("HTTPS isn't working, so these URLs use plain HTTP.");
+  if (https && server.certError) out.push("The HTTPS certificate doesn't cover the Mac's new address yet.");
+  const [wanted, actual] = https
+    ? [settings.ports.https, server.ports.https]
+    : [settings.ports.http, server.ports.http];
+  if (actual !== wanted) out.push(`Port ${wanted} is taken, so these URLs use ${actual}.`);
+  return out;
 }

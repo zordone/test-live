@@ -4,6 +4,7 @@ import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
 import { ChannelCard } from './ChannelCard.tsx';
 import { LiveControls } from './LiveControls.tsx';
 import { Preview } from './Preview.tsx';
+import { ProblemBanner } from './ProblemBanner.tsx';
 import { StreamUrls } from './StreamUrls.tsx';
 
 interface ChannelDetailProps {
@@ -11,6 +12,7 @@ interface ChannelDetailProps {
   snapshot: AppSnapshot;
   urlMode: AddressMode;
   onUrlMode: (m: AddressMode) => void;
+  onAppSettings: () => void;
   onHttpsSettings: () => void;
   onSettings: () => void;
   onShowQr: () => void;
@@ -29,6 +31,7 @@ export function ChannelDetail({
   snapshot,
   urlMode,
   onUrlMode,
+  onAppSettings,
   onHttpsSettings,
   onSettings,
   onShowQr,
@@ -53,7 +56,9 @@ export function ChannelDetail({
   else if (channel.run === 'starting') subline = 'Starting…';
   else subline = 'Stopped · URLs return 404 until you start it';
 
-  const shownError = error ?? channel.error;
+  // A failed start (this click or the last one), else segments that fail to render while it runs.
+  const shownError = error ?? channel.error ?? live?.renderError ?? null;
+  const { problem } = snapshot.server;
   return (
     <main className="detail" aria-label={channel.preset.name}>
       <header className="detail-head">
@@ -80,6 +85,7 @@ export function ChannelDetail({
           </button>
         )}
       </header>
+      {problem && <ProblemBanner problem={problem} onAppSettings={onAppSettings} />}
       {shownError && (
         <div className="error-banner" role="alert">
           {shownError}

@@ -18,6 +18,7 @@ const api: TestLiveApi = {
   setSettings: (patch) => ipcRenderer.invoke(IPC.setSettings, patch),
   trustCa: () => ipcRenderer.invoke(IPC.trustCa),
   untrustCa: () => ipcRenderer.invoke(IPC.untrustCa),
+  retry: () => ipcRenderer.invoke(IPC.retry),
   copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
 };
 

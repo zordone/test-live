@@ -13,6 +13,7 @@ import {
   streamUrls,
   timelineLog,
   windowLabel,
+  urlNotices,
 } from './format.ts';
 import type { TimelineEventLike } from './ipc.ts';
 
@@ -85,5 +86,28 @@ describe('UI text', () => {
     });
     expect(deviceHost(server)).toBe('192.168.1.5');
     expect(deviceHost({ ...server, addresses: [] })).toBe('mbp.local');
+  });
+});
+
+describe('urlNotices', () => {
+  const server = { ready: true, ports: { http: 7357, https: 7358 }, httpsError: null, certError: null };
+  const settings = { https: false, ports: { http: 7357, https: 7358 } };
+  it('says nothing when all is as set', () => {
+    expect(urlNotices(server, settings)).toEqual([]);
+    expect(urlNotices({ ...server, ready: false, ports: { http: 9, https: null } }, settings)).toEqual([]);
+  });
+  it('names a taken port for the scheme in use', () => {
+    const moved = { ...server, ports: { http: 7359, https: 7360 } };
+    expect(urlNotices(moved, settings)).toEqual(['Port 7357 is taken, so these URLs use 7359.']);
+    expect(urlNotices(moved, { ...settings, https: true })).toEqual(['Port 7358 is taken, so these URLs use 7360.']);
+  });
+  it('says when HTTPS is on but not working, or its certificate is behind', () => {
+    const noHttps = { ...server, ports: { http: 7357, https: null }, httpsError: 'mkcert is missing' };
+    expect(urlNotices(noHttps, { ...settings, https: true })).toEqual([
+      "HTTPS isn't working, so these URLs use plain HTTP.",
+    ]);
+    expect(urlNotices({ ...server, certError: 'x' }, { ...settings, https: true })).toEqual([
+      "The HTTPS certificate doesn't cover the Mac's new address yet.",
+    ]);
   });
 });

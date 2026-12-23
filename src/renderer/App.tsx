@@ -7,6 +7,7 @@ import { AppSettingsDialog } from './components/AppSettingsDialog.tsx';
 import { ChannelDetail } from './components/ChannelDetail.tsx';
 import { ChannelSheet } from './components/ChannelSheet.tsx';
 import { DeviceSetupDialog } from './components/DeviceSetup.tsx';
+import { ProblemBanner } from './components/ProblemBanner.tsx';
 import { QrDialog } from './components/QrDialog.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { useSnapshot } from './use-snapshot.ts';
@@ -41,35 +42,30 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
         onNewChannel={newChannel}
         onAppSettings={() => setDialog({ settings: 'top' })}
       />
-      {snapshot.server.error && !selected && (
-        <main className="detail">
-          <div className="error-banner" role="alert">
-            {snapshot.server.error}
-          </div>
-        </main>
-      )}
       {selected ? (
         <ChannelDetail
           channel={selected}
           snapshot={snapshot}
           urlMode={urlMode}
           onUrlMode={setUrlMode}
+          onAppSettings={() => setDialog({ settings: 'top' })}
           onHttpsSettings={() => setDialog({ settings: 'https' })}
           onSettings={() => setSheet({ preset: selected.preset, isNew: false })}
           onShowQr={() => setDialog('qr')}
         />
       ) : (
-        !snapshot.server.error && (
-          <main className="detail">
-            <div className="empty">
-              <span>No channels yet.</span>
-              <button className="btn primary btn-lg btn-strong" onClick={newChannel}>
-                <Plus size={16} aria-hidden />
-                New channel
-              </button>
-            </div>
-          </main>
-        )
+        <main className="detail">
+          {snapshot.server.problem && (
+            <ProblemBanner problem={snapshot.server.problem} onAppSettings={() => setDialog({ settings: 'top' })} />
+          )}
+          <div className="empty">
+            <span>No channels yet.</span>
+            <button className="btn primary btn-lg btn-strong" onClick={newChannel}>
+              <Plus size={16} aria-hidden />
+              New channel
+            </button>
+          </div>
+        </main>
       )}
 
       {sheet && (
