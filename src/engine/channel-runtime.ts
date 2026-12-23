@@ -43,6 +43,9 @@ export interface ChannelStats {
   segment410: number;
   /** Renders whose init segment differed from the stored one (should stay 0: inits are byte-stable). */
   initMismatches: number;
+  /** Video renders that failed (FFmpeg errors), and the last failure. */
+  renderFailures: number;
+  lastRenderFailure: { atMs: number; message: string } | null;
 }
 
 export interface ChannelState {
@@ -87,7 +90,14 @@ export class ChannelRuntime {
   readonly timeline: Timeline;
   readonly startedAtMs: number;
   readonly players = new PlayerTracker();
-  readonly stats: ChannelStats = { renders: {}, segment404: 0, segment410: 0, initMismatches: 0 };
+  readonly stats: ChannelStats = {
+    renders: {},
+    segment404: 0,
+    segment410: 0,
+    initMismatches: 0,
+    renderFailures: 0,
+    lastRenderFailure: null,
+  };
   private readonly ctx: EngineContext;
   private readonly keyPrefix: string;
   private readonly lastRequested = new Map<string, number>();
@@ -307,7 +317,15 @@ export class ChannelRuntime {
         overlay: this.preset.overlay,
         font: this.ctx.font,
       };
-      const res = await renderVideo(job, this.ctx.ffmpeg, this.ctx.tmpDir, this.ctx.limiter);
+      let res: Awaited<ReturnType<typeof renderVideo>>;
+      try {
+        res = await renderVideo(job, this.ctx.ffmpeg, this.ctx.tmpDir, this.ctx.limiter);
+      } catch (e) {
+        // Kept for the app, which shows a channel whose segments fail to render.
+        this.stats.renderFailures++;
+        this.stats.lastRenderFailure = { atMs: this.ctx.now(), message: (e as Error).message };
+        throw e;
+      }
       const initKey = this.initKey(r);
       const known = this.ctx.inits.get(initKey);
       if (!known) this.ctx.inits.set(initKey, res.init);

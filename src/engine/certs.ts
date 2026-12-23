@@ -29,7 +29,8 @@ const run: Runner = async (file, args, env) => {
     const { stdout } = await promisify(execFile)(file, args, { env: { ...process.env, ...env }, timeout: 120_000 });
     return { stdout };
   } catch (e) {
-    const err = e as Error & { stderr?: string };
+    const err = e as Error & { stderr?: string; code?: unknown };
+    if (err.code === 'ENOENT') throw new Error(`${path.basename(file)} is missing: ${file}`, { cause: e });
     throw new Error(`${path.basename(file)} ${args[0] ?? ''} failed: ${(err.stderr || err.message).trim()}`, {
       cause: e,
     });

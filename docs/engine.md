@@ -24,11 +24,11 @@ It prints the URLs for this Mac and for other devices (`<hostname>.local` and ea
 
 `src/engine/server.ts` (`StreamServer`) puts the engine's request handler (`http.ts`) on two listeners:
 
-- **Ports:** HTTP **7357**, HTTPS **7358**. When one is taken, the next free port is used (up to 20 tries; HTTPS never takes the HTTP port), and `server.ports` reports what was used. A port counts as taken when anything listens on it on 127.0.0.1, 0.0.0.0, ::1 or `::`: on macOS a dual-stack bind succeeds next to a listener on one of the first three, and would then miss the traffic meant for it.
+- **Ports:** HTTP **7357**, HTTPS **7358**. When one is taken, the next free port is used (up to 20 tries; HTTPS never takes the HTTP port), and `server.ports` reports what was used. When all 20 are taken, `StreamServer.start` throws a `NoFreePortError` (with the range). A port counts as taken when anything listens on it on 127.0.0.1, 0.0.0.0, ::1 or `::`: on macOS a dual-stack bind succeeds next to a listener on one of the first three, and would then miss the traffic meant for it.
 - **Dual stack:** both listen on `::` with IPv4 mapped in, not on `0.0.0.0`: iOS resolves `<hostname>.local` to the Mac's IPv6 link-local address (`docs/spikes.md` §1). Without IPv6 on the Mac they fall back to `0.0.0.0`.
-- **Network changes:** every 5 s the server compares the Mac's name and IPv4 addresses with the last ones. On a change it renews the certificate (new SANs), swaps it into the running HTTPS listener and tells the app (`onNetworkChange`), whose URLs changed too.
+- **Network changes:** every 5 s the server compares the Mac's name and IPv4 addresses with the last ones. On a change it renews the certificate (new SANs), swaps it into the running HTTPS listener and tells the app (`onNetworkChange`), whose URLs changed too. If the renewal fails, HTTPS runs on with the old certificate and `server.certError` says why (cleared by the next successful renewal).
 - **Headers:** open CORS everywhere. Streams and API answers are `Cache-Control: no-store` (a channel restarted with other settings serves different bytes under the same URLs, and a 404 for a segment that doesn't exist yet must not stick). The test page's libraries are `no-cache` with an `ETag` (mostly answered with 304).
-- **HTTPS failures** don't stop streaming: without a certificate (e.g. mkcert missing) only HTTP runs, and `server.httpsError` says why.
+- **HTTPS failures** don't stop streaming: without a certificate (e.g. mkcert missing: "mkcert is missing: <path>") only HTTP runs, and `server.httpsError` says why.
 
 ## URLs
 
@@ -68,7 +68,7 @@ Segments answer **200** inside the window, **404** for the future (including the
 | `POST /api/ch/<id>/go-live` | go live again after an end, with a new program |
 | `GET /api/ch/<id>/state` | the channel's state (below) |
 | `GET /api/channels` | the state of every running channel |
-| `GET /api/stats` | render times per rendition, segment 404/410 counts, cache use |
+| `GET /api/stats` | render times per rendition, failed renders (`renderFailures`, `lastRenderFailure`), segment 404/410 counts, cache use |
 
 Add `?at=<segment>` to a POST to schedule it at a chosen future boundary instead of the next one (e.g. an outage at a segment with `n mod 4 = 0`). A POST answers `200 {ok: true, events, state}`, or **409** `{ok: false, error, state}` when the state machine rejects it, with the reason (`"Outage start is not possible: the stream has ended"`).
 

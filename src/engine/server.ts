@@ -41,6 +41,18 @@ export interface Urls {
 }
 
 const PORT_TRIES = 20;
+
+/** No free port in the range the server tries (the preferred port and the ones after it). */
+export class NoFreePortError extends Error {
+  readonly from: number;
+  readonly to: number;
+  constructor(from: number, to: number) {
+    super(`No free port between ${from} and ${to}.`);
+    this.name = 'NoFreePortError';
+    this.from = from;
+    this.to = to;
+  }
+}
 const WATCH_MS = 5000;
 
 export class StreamServer {
@@ -48,6 +60,11 @@ export class StreamServer {
   readonly requests: RequestStats;
   /** Why HTTPS isn't running, if it isn't (no certs configured, or mkcert failed). */
   readonly httpsError: string | null;
+  /**
+   * Why the certificate couldn't be renewed after the network changed, if it couldn't: HTTPS runs on, but devices on a
+   * new address get a certificate warning. Cleared by the next successful renewal.
+   */
+  certError: string | null = null;
   private info: NetworkInfo;
   private readonly httpServer: http.Server;
   private readonly httpsServer: https.Server | null;
@@ -165,8 +182,10 @@ export class StreamServer {
       try {
         const tls = await this.opts.certs.ensureCert(certHosts(info));
         this.httpsServer.setSecureContext({ key: tls.key, cert: tls.cert });
+        this.certError = null;
       } catch (e) {
-        log(`could not renew the HTTPS certificate: ${(e as Error).message}`);
+        this.certError = `Could not renew the HTTPS certificate for the new network: ${(e as Error).message}`;
+        log(this.certError);
       }
     }
     this.opts.onNetworkChange?.(info);
@@ -217,7 +236,7 @@ async function listenFrom(server: Server, start: number, tries: number, avoid: S
       if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw e;
     }
   }
-  throw new Error(`No free port between ${start} and ${start + tries - 1}.`);
+  throw new NoFreePortError(start, Math.min(start + tries - 1, 65535));
 }
 
 /** /ca, / and the test page with its libraries. Everything else falls through to the handler's 404. */
