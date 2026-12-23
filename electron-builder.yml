@@ -3,7 +3,7 @@
 # Test Live.app/Contents/Resources/vendor, where src/main/paths.ts looks for it when packaged.
 # The test page and its player libraries (pinned devDependencies) go to Resources/player: the layout
 # src/engine/player-assets.ts expects (packagedPlayerAssets); player-assets.test.ts keeps the list in step.
-# The third-party licences (scripts/licenses.ts writes them to out/licenses before packaging) go to Resources/licenses.
+# The third-party licenses (scripts/licenses.ts writes them to out/licenses before packaging) go to Resources/licenses.
 appId: io.github.zordone.test-live
 productName: Test Live
 copyright: Copyright © 2026 Csaba Hellinger
@@ -56,10 +56,14 @@ dmg:
   writeUpdateInfo: false
   title: Test Live ${version}
   artifactName: Test-Live-${version}-arm64.${ext}
+  # The window's picture (build/dmg-background.svg, rendered by scripts/dmg-background.ts, with background@2x.png next
+  # to it for Retina); the window takes its size, 540 × 380. The positions match the slots drawn in it.
+  background: out/dmg/background.png
+  iconSize: 80
   contents:
     - x: 140
-      y: 190
+      y: 180
     - x: 400
-      y: 190
+      y: 180
       type: link
       path: /Applications

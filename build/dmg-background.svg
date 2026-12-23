@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="380" viewBox="0 0 540 380">
+  <!--
+    The .dmg window's background (540 × 380 pt; scripts/dmg-background.ts renders it at 1× and 2×).
+    Finder draws the icons on top, at the positions in electron-builder.yml (dmg.contents: 140,180 and 400,180),
+    and their labels in black (light mode) or white (dark mode): the green behind the labels is a mid tone
+    (luminance ~0.19), so both read at ~4.4:1. Colors: the app icon's #0BA77C, #092C24 and #ACF3D0.
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B9A73" />
+      <stop offset="1" stop-color="#0A7D5E" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0" r="0.75">
+      <stop offset="0" stop-color="#ACF3D0" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#ACF3D0" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="540" height="380" fill="url(#bg)" />
+  <rect width="540" height="380" fill="url(#glow)" />
+
+  <text x="270" y="62" text-anchor="middle" font-family="Satoshi" font-weight="700" font-size="22" fill="#FFFFFF">
+    Drag Test Live to Applications
+  </text>
+
+  <!-- A slot for each icon and its label: the app, and Applications as the drop target (dashed). -->
+  <rect x="80" y="112" width="120" height="138" rx="18" fill="#092C24" fill-opacity="0.16" />
+  <rect x="340.5" y="112.5" width="119" height="137" rx="18" fill="#092C24" fill-opacity="0.16"
+    stroke="#ACF3D0" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="6 6" />
+
+  <!-- The arrow: dots, then a chevron. -->
+  <path d="M220 180 H306" fill="none" stroke="#ACF3D0" stroke-width="5" stroke-linecap="round"
+    stroke-dasharray="0 14" />
+  <path d="M308 166 L322 180 L308 194" fill="none" stroke="#ACF3D0" stroke-width="5" stroke-linecap="round"
+    stroke-linejoin="round" />
+
+  <!-- The first launch (README, Install step 3). -->
+  <rect x="40" y="284" width="460" height="64" rx="14" fill="#092C24" fill-opacity="0.5" />
+  <text x="270" y="310" text-anchor="middle" font-family="Satoshi" font-weight="700" font-size="14" fill="#ACF3D0">
+    macOS blocks Test Live the first time?
+  </text>
+  <text x="270" y="331" text-anchor="middle" font-family="Satoshi" font-weight="500" font-size="13" fill="#F5F5F5">
+    Click Done, then System Settings → Privacy &amp; Security → Open Anyway.
+  </text>
+</svg>
