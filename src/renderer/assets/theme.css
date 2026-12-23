@@ -1,13 +1,6 @@
-/* ============================================================
-   Theme — Colors & Typography
-   ============================================================
-   Forest-dark foundation with bright accent colors.
-   Typeface: Manrope.
-   ============================================================ */
-
-/* ---------- Font (self-hosted) ----------
+/* Font (self-hosted)
    Manrope, the variable font (weights 200–800) from Google Fonts, under the SIL Open Font License 1.1.
-   Pinned in fonts/README.md; its license is fonts/Manrope-OFL.txt. */
+   Pinned in fonts/README.md. Its license is fonts/Manrope-OFL.txt. */
 @font-face {
   font-family: 'Manrope';
   src: url('fonts/Manrope.ttf') format('truetype');
@@ -17,106 +10,33 @@
 }
 
 :root {
-  /* ============================================================
-     COLOR — FOUNDATION
-     ============================================================ */
-  --forest-green: #395e50; /* Primary brand green */
-  --dark-forest-green: #1d3028; /* Gradient partner / deeper surfaces */
-  --onyx-black: #09100e; /* Headings / high-contrast surfaces */
-  --white-smoke: #f5f5f5; /* Primary light background */
+  /* COLOR */
+  --dark-forest-green: #1d3028;
+  --white-smoke: #f5f5f5;
 
-  /* ---------- Accent (use with intention) ---------- */
-  --rosewood: #a05c7b;
-  --light-purple: #89a1ef;
-  --bright-green: #16a073; /* Success / CTAs / positive */
-  --grapefruit: #ff6b6b; /* Error / destructive */
-  --saffron: #f4a942; /* Warning / highlight */
+  --bg: var(--dark-forest-green);
+  --bg-elevated: #234038;
+  --bg-sunken: #0f1f19;
 
-  /* ---------- Gradient partners (darker shade in same family) ---------- */
-  --dark-rosewood: #3a212d;
-  --dark-purple: #4f5c89;
-  --dark-green: #083a2a;
-  --dark-grapefruit: #994040;
-  --dark-saffron: #8e6226;
+  --fg: var(--white-smoke); /* Headings */
+  --fg-body: #d8dbda;
+  --fg-muted: #9fa9a5; /* Metadata, captions */
 
-  /* ---------- Neutral grays ---------- */
-  --charcoal: #434948; /* Body text (softer than onyx) */
-  --slate-grey: #6b7370; /* Subtitles / metadata */
-  --cloud-grey: #d8dbda; /* Dividers / borders / subtle UI */
+  --border: rgba(245, 245, 245, 0.12);
 
-  /* ============================================================
-     SEMANTIC TOKENS — light surface (default)
-     ============================================================ */
-  --bg: var(--white-smoke);
-  --bg-elevated: #ffffff;
-  --bg-sunken: #ecedec;
-
-  --fg: var(--onyx-black); /* Headings */
-  --fg-body: var(--charcoal); /* Long-form body */
-  --fg-muted: var(--slate-grey); /* Metadata, captions */
-  --fg-inverse: var(--white-smoke);
-
-  --border: var(--cloud-grey);
-  --border-strong: #b8bcbb;
-
-  --accent: var(--forest-green);
-  --accent-hover: #2e4d42;
-  --accent-pressed: var(--dark-forest-green);
-  --accent-fg: var(--white-smoke);
-  --accent-soft-bg: #e6ede9; /* 10% tint of forest green */
-
-  --success: var(--bright-green);
-  --warning: var(--saffron);
-  --danger: var(--grapefruit);
-  --info: var(--light-purple);
-
-  /* Gradient tokens — large surfaces only (hero, banner, background). */
-  --grad-forest: linear-gradient(135deg, var(--forest-green) 0%, var(--dark-forest-green) 100%);
-  --grad-rosewood: linear-gradient(135deg, var(--rosewood) 0%, var(--dark-rosewood) 100%);
-  --grad-purple: linear-gradient(135deg, var(--light-purple) 0%, var(--dark-purple) 100%);
-  --grad-grapefruit: linear-gradient(135deg, var(--grapefruit) 0%, var(--dark-grapefruit) 100%);
-  --grad-saffron: linear-gradient(135deg, var(--saffron) 0%, var(--dark-saffron) 100%);
-
-  /* ============================================================
-     TYPOGRAPHY
-     ============================================================ */
+  /* TYPOGRAPHY */
   --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-email: Arial, Helvetica, sans-serif; /* Per guidelines — email signatures */
-
-  /* Weight stops actually used */
-  --fw-light: 300;
-  --fw-regular: 400;
-  --fw-medium: 500;
   --fw-bold: 700;
-  --fw-black: 900;
 
-  /* Type scale (size / line-height) — from PDF p.14 */
-  --t-hero-size: 48px;
-  --t-hero-lh: 52px;
-  --t-h1-size: 32px;
-  --t-h1-lh: 36px;
+  /* Type scale */
   --t-h2-size: 24px;
   --t-h2-lh: 28px;
   --t-h3-size: 20px;
   --t-h3-lh: 24px;
   --t-h4-size: 18px;
   --t-h4-lh: 20px;
-  --t-body-lg-size: 18px;
-  --t-body-lg-lh: 24px;
-  --t-body-size: 16px;
-  --t-body-lh: 22px;
-  --t-body-sm-size: 14px;
-  --t-body-sm-lh: 20px;
-  --t-caption-size: 12px;
-  --t-caption-lh: 14px;
-  --t-attr-size: 8px;
-  --t-attr-lh: 10px;
 
-  /* ============================================================
-     SPACING — 4px base (nothing canonical in brand guide, this is
-     a sensible system for product UI)
-     ============================================================ */
-  --space-0: 0;
+  /* SPACING */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -124,96 +44,19 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
-  --space-20: 80px;
-  --space-24: 96px;
 
-  /* Radii — brand icon is softly rounded; UI follows suit */
+  /* Radii */
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-pill: 999px;
 
-  /* Elevation — subtle, Nordic. No heavy drop shadows. */
-  --shadow-xs: 0 1px 2px rgba(9, 16, 14, 0.04);
-  --shadow-sm: 0 1px 3px rgba(9, 16, 14, 0.06), 0 1px 2px rgba(9, 16, 14, 0.04);
-  --shadow-md: 0 4px 10px rgba(9, 16, 14, 0.06), 0 2px 4px rgba(9, 16, 14, 0.04);
-  --shadow-lg: 0 12px 24px rgba(9, 16, 14, 0.08), 0 4px 8px rgba(9, 16, 14, 0.04);
-  --shadow-xl: 0 24px 48px rgba(9, 16, 14, 0.1), 0 8px 16px rgba(9, 16, 14, 0.04);
-  --shadow-focus: 0 0 0 3px rgba(57, 94, 80, 0.28); /* Forest green focus ring */
-
-  /* Motion — keep understated; Nordic restraint */
+  /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 120ms;
-  --dur-base: 200ms;
-  --dur-slow: 320ms;
-
-  /* Layout */
-  --container-max: 1200px;
-  --container-wide: 1440px;
-  --grid-gutter: 24px;
 }
 
-/* ============================================================
-   DARK SURFACE — forest-first dark mode (opt-in via .on-dark)
-   ============================================================ */
-.on-dark {
-  --bg: var(--dark-forest-green);
-  --bg-elevated: #234038;
-  --bg-sunken: #0f1f19;
-
-  --fg: var(--white-smoke);
-  --fg-body: #d8dbda;
-  --fg-muted: #9fa9a5;
-  --fg-inverse: var(--onyx-black);
-
-  --border: rgba(245, 245, 245, 0.12);
-  --border-strong: rgba(245, 245, 245, 0.24);
-
-  --accent: var(--bright-green);
-  --accent-hover: #13906a;
-  --accent-pressed: #0d7656;
-  --accent-fg: var(--onyx-black);
-  --accent-soft-bg: rgba(22, 160, 115, 0.14);
-}
-
-/* ============================================================
-   SEMANTIC ELEMENT STYLES
-   ============================================================
-   Use as defaults via `.prose` or class selectors.
-   Avoids clobbering host pages. */
-
-.prose {
-  font-family: var(--font-sans);
-  color: var(--fg-body);
-  font-weight: var(--fw-regular);
-  font-size: var(--t-body-size);
-  line-height: var(--t-body-lh);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-.t-hero {
-  font-family: var(--font-sans);
-  font-weight: var(--fw-bold);
-  font-size: var(--t-hero-size);
-  line-height: var(--t-hero-lh);
-  letter-spacing: -0.01em;
-  color: var(--fg);
-}
-.t-h1 {
-  font-family: var(--font-sans);
-  font-weight: var(--fw-bold);
-  font-size: var(--t-h1-size);
-  line-height: var(--t-h1-lh);
-  letter-spacing: -0.01em;
-  color: var(--fg);
-}
+/* HEADINGS */
 .t-h2 {
   font-family: var(--font-sans);
   font-weight: var(--fw-bold);
@@ -234,41 +77,4 @@
   font-size: var(--t-h4-size);
   line-height: var(--t-h4-lh);
   color: var(--fg);
-}
-.t-body-lg {
-  font-size: var(--t-body-lg-size);
-  line-height: var(--t-body-lg-lh);
-  color: var(--fg-body);
-}
-.t-body {
-  font-size: var(--t-body-size);
-  line-height: var(--t-body-lh);
-  color: var(--fg-body);
-}
-.t-body-sm {
-  font-size: var(--t-body-sm-size);
-  line-height: var(--t-body-sm-lh);
-  color: var(--fg-body);
-}
-.t-caption {
-  font-size: var(--t-caption-size);
-  line-height: var(--t-caption-lh);
-  color: var(--fg-muted);
-  letter-spacing: 0.01em;
-}
-.t-attribution {
-  font-size: var(--t-attr-size);
-  line-height: var(--t-attr-lh);
-  color: var(--fg-muted);
-  font-weight: var(--fw-bold);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.t-eyebrow {
-  font-size: var(--t-caption-size);
-  line-height: var(--t-caption-lh);
-  color: var(--forest-green);
-  font-weight: var(--fw-medium);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
 }

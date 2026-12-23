@@ -33,7 +33,7 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
   const sheetChannel = sheet && snapshot.channels.find((c) => c.preset.id === sheet.preset.id);
 
   return (
-    <div className="app on-dark">
+    <div className="app">
       <div className="titlebar" />
       <Sidebar
         snapshot={snapshot}
@@ -97,7 +97,7 @@ export function App() {
   const snapshot = useSnapshot();
   if (!snapshot)
     return (
-      <div className="app on-dark">
+      <div className="app">
         <div className="titlebar" />
         <aside className="sidebar" />
         <main className="detail">

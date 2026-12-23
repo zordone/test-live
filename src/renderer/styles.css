@@ -1,5 +1,5 @@
 /* Test Live UI. Values follow the design canvas (artboards Control room, Channel settings, App settings) on the theme
-   tokens (assets/theme.css, dark surface: .on-dark).
+   tokens (assets/theme.css).
 
    Shapes, the same everywhere:
    - controls (buttons, inputs, toggle chips, segmented controls): --radius-sm
