@@ -17,15 +17,18 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "node tests/integration/run.ts"
+    "test:integration": "node tests/integration/run.ts",
+    "test:smoke": "yarn build && node tests/integration/app-smoke.ts"
   },
   "engines": {
     "node": ">=24"
   },
   "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba",
   "dependencies": {
+    "lucide-react": "1.94.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@eslint/js": "^10",
@@ -43,6 +46,7 @@
     "eslint-plugin-react-refresh": "^0.5",
     "globals": "^17",
     "hls.js": "1.7.5",
+    "playwright-core": "1.66.1",
     "prettier": "^3",
     "shaka-player": "4.16.60",
     "typescript": "~6.0.3",

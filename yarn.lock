@@ -2042,6 +2042,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"lucide-react@npm:1.94.0":
+  version: 1.94.0
+  resolution: "lucide-react@npm:1.94.0"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/bc2b318c95e38ecde654872135d0b8826a343162134e2c65e3d799d9f9c364cff994484d232ceb9189bbab7514541fa081833c318f57cf83f17908e503166b10
+  languageName: node
+  linkType: hard
+
 "magic-string@npm:^1.4.2, magic-string@npm:^1.4.5":
   version: 1.5.2
   resolution: "magic-string@npm:1.5.2"
@@ -2200,6 +2213,15 @@ __metadata:
   version: 4.0.7
   resolution: "picomatch@npm:4.0.7"
   checksum: 10c0/beb6ae02c43ae44e84883b90830196d9046b1726ead292adcf7f57945e0bb0d992d68563d87e03b484b6f3c9a5c6defda7523477f047d7f0e663f126cc01787f
+  languageName: node
+  linkType: hard
+
+"playwright-core@npm:1.66.1":
+  version: 1.66.1
+  resolution: "playwright-core@npm:1.66.1"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/756f1267b1f2d280dce04b21779852c4f39654f42da74270fa3123145a732c44077574f204f7bbc979e54fac8a75ebbf884372b5e1885f07fc2f763b66d55d9b
   languageName: node
   linkType: hard
 
@@ -2504,12 +2526,15 @@ __metadata:
     eslint-plugin-react-refresh: "npm:^0.5"
     globals: "npm:^17"
     hls.js: "npm:1.7.5"
+    lucide-react: "npm:1.94.0"
+    playwright-core: "npm:1.66.1"
     prettier: "npm:^3"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
     shaka-player: "npm:4.16.60"
     typescript: "npm:~6.0.3"
     typescript-eslint: "npm:^8"
+    uqr: "npm:0.1.3"
     vite: "npm:^8"
     vitest: "npm:^5"
   languageName: unknown
@@ -2640,6 +2665,13 @@ __metadata:
   bin:
     update-browserslist-db: cli.js
   checksum: 10c0/9ae7bb9d6c830e338e9a5b8e7d197e909467b8906df0cfcfe573da10fc96e4d5756260c3597efb00f7b5f515de5a613051b77b0dc8688d80e4c1b5c6b7ad4595
+  languageName: node
+  linkType: hard
+
+"uqr@npm:0.1.3":
+  version: 0.1.3
+  resolution: "uqr@npm:0.1.3"
+  checksum: 10c0/7e0ef173b736fb5c93179659b4fe0720c803d45fa8628aaf2715a399b33a15a3d26d9001e05e026421d544a814e971cf0fa66b481edb649d256e7a17d79777c0
   languageName: node
   linkType: hard
 

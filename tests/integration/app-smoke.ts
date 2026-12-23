@@ -1,0 +1,220 @@
+// Smoke test of the Electron app with Playwright (PLAN M3): start Default → program change → outage on/off → end →
+// go live → add a channel with DVR on → start it. Along the way it checks that the preview plays (and plays again
+// after Go live), that it doesn't count as a player, and it saves screenshots of every screen for the design review.
+//
+//   yarn test:smoke                     builds the app, then runs this
+//   node tests/integration/app-smoke.ts [--shots <dir>]   (default out/screenshots; needs `electron-vite build`)
+//
+// The app runs with a temporary userData folder (TEST_LIVE_USER_DATA): its own CA in a temporary folder, never the
+// keychain. Ports: 7357/7358, or the next free ones when another instance runs.
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { _electron as electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
+import { sleep } from './lib.ts';
+
+const root = path.join(import.meta.dirname, '..', '..');
+const { values } = parseArgs({
+  options: { shots: { type: 'string', default: path.join(root, 'out', 'screenshots') } },
+});
+const shotsDir = values.shots;
+fs.mkdirSync(shotsDir, { recursive: true });
+
+const electronBin = createRequire(import.meta.url)('electron') as string;
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'test-live-smoke-'));
+
+let passed = 0;
+function ok(what: string): void {
+  passed++;
+  console.log(`  ✓ ${what}`);
+}
+
+async function until<T>(what: string, fn: () => Promise<T | null | undefined | false>, timeoutMs = 30_000): Promise<T> {
+  const end = Date.now() + timeoutMs;
+  let last: unknown;
+  for (;;) {
+    try {
+      const v = await fn();
+      if (v) return v;
+    } catch (e) {
+      last = e;
+    }
+    if (Date.now() > end) throw new Error(`timeout: ${what}${last ? ` (${(last as Error).message})` : ''}`);
+    await sleep(250);
+  }
+}
+
+/** The bits of the preview's <video> the checks read (the Node tsconfig has no DOM types). */
+type VideoEl = { currentTime: number; dataset: Record<string, string | undefined> };
+
+const textOf = async (l: Locator) => ((await l.textContent()) ?? '').trim();
+const waitText = (what: string, l: Locator, want: string | RegExp, timeoutMs?: number) =>
+  until(
+    what,
+    async () => {
+      const t = await textOf(l);
+      return typeof want === 'string' ? t === want : want.test(t);
+    },
+    timeoutMs,
+  );
+
+async function shot(page: Page, name: string): Promise<void> {
+  // Let fades and slides finish.
+  await sleep(500);
+  await page.screenshot({ path: path.join(shotsDir, `${name}.png`) });
+}
+
+/** The preview's current video element plays: currentTime moves forward. Old elements are marked by `mark`. */
+async function previewPlays(page: Page, what: string, timeoutMs = 60_000): Promise<void> {
+  const video = page.getByTestId('preview-video');
+  await until(
+    what,
+    async () => {
+      const t0 = await video.evaluate((v: VideoEl) => (v.dataset.old ? -1 : v.currentTime));
+      if (t0 < 0.5) return false;
+      await sleep(1200);
+      const t1 = await video.evaluate((v: VideoEl) => v.currentTime);
+      return t1 > t0;
+    },
+    timeoutMs,
+  );
+}
+
+async function run(app: ElectronApplication): Promise<void> {
+  const page = await app.firstWindow();
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.log(`  [renderer] ${m.text()}`);
+  });
+  const badge = page.getByTestId('status-badge');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const log = page.getByLabel('Event log');
+
+  await waitText('Default is off air', badge, 'Off air');
+  await until('the server is up', async () => (await textOf(page.locator('.network-title'))).startsWith('Network on'));
+  ok('launches with "Default" off air (nothing auto-starts)');
+  await shot(page, '1-control-room-off-air');
+
+  // Start Default
+  await button('Start').click();
+  await waitText('Default goes live', badge, 'Live', 30_000);
+  ok('Start → Live');
+  await previewPlays(page, 'the preview plays');
+  ok('the preview plays');
+
+  // The preview is not a player.
+  const hlsUrl = await textOf(page.getByTestId('url-hls'));
+  const port = new URL(hlsUrl).port;
+  const state = async () =>
+    (await (await fetch(`http://127.0.0.1:${port}/api/ch/default/state`)).json()) as { players: number };
+  if ((await state()).players !== 0) throw new Error(`the preview counts as a player: ${(await state()).players}`);
+  ok(`the preview doesn't count as a player (${hlsUrl})`);
+
+  // Program change
+  await button('Program change').click();
+  await waitText('the program change is logged', log, /Program change → Program \d+/);
+  ok('Program change is logged');
+  await shot(page, '2-control-room-live');
+
+  // Outage on and off: wait until it is on air (the timer runs), so the gap is real.
+  await button('Start outage').click();
+  await waitText('outage badge', badge, 'Outage');
+  await until(
+    'the outage timer runs',
+    async () => !(await textOf(page.locator('.veil-text'))).endsWith('00:00'),
+    20_000,
+  );
+  ok('Start outage → Outage, timer running');
+  await shot(page, '3-control-room-outage');
+  await button('End outage').click();
+  await waitText('back to live', badge, 'Live');
+  await waitText('the outage end is logged', log, /Outage ended · \d+ s gap/);
+  ok('End outage → Live, gap logged');
+
+  // End stream → Go live again
+  await button('End stream').click();
+  await waitText('ended badge', badge, 'Ended');
+  await button('Go live again').waitFor();
+  ok('End stream → Ended, "Go live again" offered');
+  await shot(page, '4-control-room-ended');
+  await page.getByTestId('preview-video').evaluate((v: VideoEl) => (v.dataset.old = '1'));
+  await button('Go live again').click();
+  await waitText('live again', badge, 'Live');
+  await waitText('go live is logged', log, /Went live again → Program \d+/);
+  ok('Go live again → Live');
+  await previewPlays(page, 'the preview reloads and plays after Go live', 90_000);
+  ok('the preview reloaded itself and plays');
+
+  // A new channel with DVR on, started from the sheet.
+  await page.getByRole('button', { name: 'New channel' }).click();
+  await page.getByLabel('Name').fill('DVR test');
+  await page.getByRole('switch', { name: 'DVR' }).click();
+  await page.getByRole('button', { name: /^Advanced/ }).click();
+  await shot(page, '5-channel-settings');
+  await button('Save and start').click();
+  await until('DVR test is selected', async () => (await textOf(page.locator('h1'))) === 'DVR test');
+  await waitText('DVR test goes live', badge, 'Live', 30_000);
+  const dvr = await textOf(page.locator('.facts dd').first());
+  if (dvr !== 'On · 30 min window') throw new Error(`DVR card says "${dvr}"`);
+  ok('New channel "DVR test" with DVR on (30 min) → Live');
+  await previewPlays(page, 'the DVR channel preview plays');
+  await shot(page, '6-control-room-dvr-channel');
+
+  // Edit while live: locked, "Restart to apply".
+  await button('Settings').click();
+  await button('Restart to apply').waitFor();
+  ok('settings of a live channel offer "Restart to apply"');
+  await shot(page, '7-channel-settings-live');
+  await page.keyboard.press('Escape');
+
+  // URLs for the network and the QR code
+  await button('Network').click();
+  await waitText('network URL', page.getByTestId('url-hls'), /^https:\/\/.+\.local:\d+\/ch\/.+\/master\.m3u8$/);
+  ok('Network URLs are HTTPS on <hostname>.local');
+  await button('QR code').click();
+  await page.getByRole('img', { name: /^QR code: https:/ }).waitFor();
+  ok('QR code for the network URL');
+  await shot(page, '8-qr-code');
+  await page.keyboard.press('Escape');
+
+  // App settings and device setup
+  await page.getByRole('button', { name: 'App settings' }).click();
+  await page.getByText('Keep Mac awake').waitFor();
+  await shot(page, '9-app-settings');
+  await button('Set up a device').click();
+  await page.getByRole('img', { name: /^QR code: http:\/\/.+\/ca$/ }).waitFor();
+  ok('App settings → Set up a device: QR code to http://…/ca');
+  await shot(page, '10-device-setup');
+  await page.keyboard.press('Escape');
+
+  // Stop
+  await page.getByRole('button', { name: /^Default/ }).click();
+  await button('Stop').click();
+  await waitText('Default stops', badge, 'Off air');
+  ok('Stop → Off air');
+}
+
+const app = await electron.launch({
+  executablePath: electronBin,
+  args: [root],
+  env: { ...process.env, TEST_LIVE_USER_DATA: userData, ELECTRON_RENDERER_URL: '' },
+});
+let failed = false;
+try {
+  console.log('Test Live smoke test');
+  await run(app);
+} catch (e) {
+  failed = true;
+  console.error(`  ✗ ${(e as Error).message}`);
+  try {
+    await (await app.firstWindow()).screenshot({ path: path.join(shotsDir, 'failure.png') });
+  } catch {
+    // the window may be gone
+  }
+} finally {
+  await app.close();
+  fs.rmSync(userData, { recursive: true, force: true });
+}
+console.log(`${passed} checks passed${failed ? ', then a failure' : ''}. Screenshots: ${shotsDir}`);
+process.exit(failed ? 1 : 0);

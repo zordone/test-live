@@ -1,0 +1,296 @@
+/* ============================================================
+   Leyra Design System — Colors & Typography
+   ============================================================
+   Source: Leyra Brand Guidelines | Visual Identity (PDF)
+   Stockholm-based SaaS. Nordic / forest foundation with
+   aurora-inspired accent colors. Primary typeface: Satoshi.
+   ============================================================ */
+
+/* ---------- Fonts (self-hosted OTF) ----------
+   Test Live: copied from the design canvas (project/ds/leyra), with only the weights the app uses
+   (400, 500, 700). Satoshi is free for personal and commercial use (checked 2026-12-23). */
+@font-face {
+  font-family: 'Satoshi';
+  src: url('fonts/Satoshi-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('fonts/Satoshi-Medium.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('fonts/Satoshi-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ============================================================
+     COLOR — FOUNDATION
+     ============================================================ */
+  --leyra-forest-green: #395e50; /* Primary brand green */
+  --leyra-dark-forest-green: #1d3028; /* Gradient partner / deeper surfaces */
+  --leyra-onyx-black: #09100e; /* Headings / high-contrast surfaces */
+  --leyra-white-smoke: #f5f5f5; /* Primary light background */
+
+  /* ---------- Accent (use with intention) ---------- */
+  --leyra-rosewood: #a05c7b;
+  --leyra-light-purple: #89a1ef;
+  --leyra-bright-green: #16a073; /* Success / CTAs / positive */
+  --leyra-grapefruit: #ff6b6b; /* Error / destructive */
+  --leyra-saffron: #f4a942; /* Warning / highlight */
+
+  /* ---------- Gradient partners (darker shade in same family) ---------- */
+  --leyra-dark-rosewood: #3a212d;
+  --leyra-dark-purple: #4f5c89;
+  --leyra-dark-green: #083a2a;
+  --leyra-dark-grapefruit: #994040;
+  --leyra-dark-saffron: #8e6226;
+
+  /* ---------- Neutral greys ---------- */
+  --leyra-charcoal: #434948; /* Body text (softer than onyx) */
+  --leyra-slate-grey: #6b7370; /* Subtitles / metadata */
+  --leyra-cloud-grey: #d8dbda; /* Dividers / borders / subtle UI */
+
+  /* ============================================================
+     SEMANTIC TOKENS — light surface (default)
+     ============================================================ */
+  --bg: var(--leyra-white-smoke);
+  --bg-elevated: #ffffff;
+  --bg-sunken: #ecedec;
+
+  --fg: var(--leyra-onyx-black); /* Headings */
+  --fg-body: var(--leyra-charcoal); /* Long-form body */
+  --fg-muted: var(--leyra-slate-grey); /* Metadata, captions */
+  --fg-inverse: var(--leyra-white-smoke);
+
+  --border: var(--leyra-cloud-grey);
+  --border-strong: #b8bcbb;
+
+  --accent: var(--leyra-forest-green);
+  --accent-hover: #2e4d42;
+  --accent-pressed: var(--leyra-dark-forest-green);
+  --accent-fg: var(--leyra-white-smoke);
+  --accent-soft-bg: #e6ede9; /* 10% tint of forest green */
+
+  --success: var(--leyra-bright-green);
+  --warning: var(--leyra-saffron);
+  --danger: var(--leyra-grapefruit);
+  --info: var(--leyra-light-purple);
+
+  /* Gradient tokens — large surfaces only (hero, banner, background). */
+  --grad-forest: linear-gradient(135deg, var(--leyra-forest-green) 0%, var(--leyra-dark-forest-green) 100%);
+  --grad-rosewood: linear-gradient(135deg, var(--leyra-rosewood) 0%, var(--leyra-dark-rosewood) 100%);
+  --grad-purple: linear-gradient(135deg, var(--leyra-light-purple) 0%, var(--leyra-dark-purple) 100%);
+  --grad-grapefruit: linear-gradient(135deg, var(--leyra-grapefruit) 0%, var(--leyra-dark-grapefruit) 100%);
+  --grad-saffron: linear-gradient(135deg, var(--leyra-saffron) 0%, var(--leyra-dark-saffron) 100%);
+
+  /* ============================================================
+     TYPOGRAPHY
+     ============================================================ */
+  --font-sans:
+    'Satoshi', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-email: Arial, Helvetica, sans-serif; /* Per guidelines — email signatures */
+
+  /* Weight stops actually used */
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;
+  --fw-black: 900;
+
+  /* Type scale (size / line-height) — from PDF p.14 */
+  --t-hero-size: 48px;
+  --t-hero-lh: 52px; /* Satoshi Bold */
+  --t-h1-size: 32px;
+  --t-h1-lh: 36px;
+  --t-h2-size: 24px;
+  --t-h2-lh: 28px;
+  --t-h3-size: 20px;
+  --t-h3-lh: 24px;
+  --t-h4-size: 18px;
+  --t-h4-lh: 20px;
+  --t-body-lg-size: 18px;
+  --t-body-lg-lh: 24px;
+  --t-body-size: 16px;
+  --t-body-lh: 22px;
+  --t-body-sm-size: 14px;
+  --t-body-sm-lh: 20px;
+  --t-caption-size: 12px;
+  --t-caption-lh: 14px;
+  --t-attr-size: 8px;
+  --t-attr-lh: 10px;
+
+  /* ============================================================
+     SPACING — 4px base (nothing canonical in brand guide, this is
+     a sensible system for product UI)
+     ============================================================ */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radii — brand icon is softly rounded; UI follows suit */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Elevation — subtle, Nordic. No heavy drop shadows. */
+  --shadow-xs: 0 1px 2px rgba(9, 16, 14, 0.04);
+  --shadow-sm: 0 1px 3px rgba(9, 16, 14, 0.06), 0 1px 2px rgba(9, 16, 14, 0.04);
+  --shadow-md: 0 4px 10px rgba(9, 16, 14, 0.06), 0 2px 4px rgba(9, 16, 14, 0.04);
+  --shadow-lg: 0 12px 24px rgba(9, 16, 14, 0.08), 0 4px 8px rgba(9, 16, 14, 0.04);
+  --shadow-xl: 0 24px 48px rgba(9, 16, 14, 0.1), 0 8px 16px rgba(9, 16, 14, 0.04);
+  --shadow-focus: 0 0 0 3px rgba(57, 94, 80, 0.28); /* Forest green focus ring */
+
+  /* Motion — keep understated; Nordic restraint */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+
+  /* Layout */
+  --container-max: 1200px;
+  --container-wide: 1440px;
+  --grid-gutter: 24px;
+}
+
+/* ============================================================
+   DARK SURFACE — forest-first dark mode (opt-in via .on-dark)
+   ============================================================ */
+.on-dark {
+  --bg: var(--leyra-dark-forest-green);
+  --bg-elevated: #234038;
+  --bg-sunken: #0f1f19;
+
+  --fg: var(--leyra-white-smoke);
+  --fg-body: #d8dbda;
+  --fg-muted: #9fa9a5;
+  --fg-inverse: var(--leyra-onyx-black);
+
+  --border: rgba(245, 245, 245, 0.12);
+  --border-strong: rgba(245, 245, 245, 0.24);
+
+  --accent: var(--leyra-bright-green);
+  --accent-hover: #13906a;
+  --accent-pressed: #0d7656;
+  --accent-fg: var(--leyra-onyx-black);
+  --accent-soft-bg: rgba(22, 160, 115, 0.14);
+}
+
+/* ============================================================
+   SEMANTIC ELEMENT STYLES
+   ============================================================
+   Use as defaults via `.leyra-prose` or class selectors.
+   Avoids clobbering host pages. */
+
+.leyra-prose,
+.leyra-type {
+  font-family: var(--font-sans);
+  color: var(--fg-body);
+  font-weight: var(--fw-regular);
+  font-size: var(--t-body-size);
+  line-height: var(--t-body-lh);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.leyra-hero,
+.t-hero {
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
+  font-size: var(--t-hero-size);
+  line-height: var(--t-hero-lh);
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+.leyra-h1,
+.t-h1 {
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
+  font-size: var(--t-h1-size);
+  line-height: var(--t-h1-lh);
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+.leyra-h2,
+.t-h2 {
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
+  font-size: var(--t-h2-size);
+  line-height: var(--t-h2-lh);
+  color: var(--fg);
+}
+.leyra-h3,
+.t-h3 {
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
+  font-size: var(--t-h3-size);
+  line-height: var(--t-h3-lh);
+  color: var(--fg);
+}
+.leyra-h4,
+.t-h4 {
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
+  font-size: var(--t-h4-size);
+  line-height: var(--t-h4-lh);
+  color: var(--fg);
+}
+.t-body-lg {
+  font-size: var(--t-body-lg-size);
+  line-height: var(--t-body-lg-lh);
+  color: var(--fg-body);
+}
+.t-body {
+  font-size: var(--t-body-size);
+  line-height: var(--t-body-lh);
+  color: var(--fg-body);
+}
+.t-body-sm {
+  font-size: var(--t-body-sm-size);
+  line-height: var(--t-body-sm-lh);
+  color: var(--fg-body);
+}
+.t-caption {
+  font-size: var(--t-caption-size);
+  line-height: var(--t-caption-lh);
+  color: var(--fg-muted);
+  letter-spacing: 0.01em;
+}
+.t-attribution {
+  font-size: var(--t-attr-size);
+  line-height: var(--t-attr-lh);
+  color: var(--fg-muted);
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.t-eyebrow {
+  font-size: var(--t-caption-size);
+  line-height: var(--t-caption-lh);
+  color: var(--leyra-forest-green);
+  font-weight: var(--fw-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
