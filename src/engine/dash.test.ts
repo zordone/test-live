@@ -85,9 +85,7 @@ describe('DASH MPD', () => {
     const tl = fresh();
     tl.apply('programChange', t(100)); // 101 → Program 2
     const mpd = dashMpd(tl, input, t(105));
-    expect(mpd).toContain(
-      '<EventStream schemeIdUri="urn:com:leyra:test-live:program:2026" value="program" timescale="1">',
-    );
+    expect(mpd).toContain('<EventStream schemeIdUri="urn:test-live:program:2026" value="program" timescale="1">');
     expect(mpd).toContain('<Event presentationTime="606" id="101">Program 2</Event>');
     expect(dashMpd(fresh(), input, t(100))).not.toContain('EventStream');
   });

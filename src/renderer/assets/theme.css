@@ -1,13 +1,12 @@
 /* ============================================================
-   Leyra Design System — Colors & Typography
+   Theme — Colors & Typography
    ============================================================
-   Source: Leyra Brand Guidelines | Visual Identity (PDF)
-   Stockholm-based SaaS. Nordic / forest foundation with
-   aurora-inspired accent colors. Primary typeface: Satoshi.
+   Forest-dark foundation with bright accent colors.
+   Typeface: Satoshi.
    ============================================================ */
 
 /* ---------- Fonts (self-hosted OTF) ----------
-   Test Live: copied from the design canvas (project/ds/leyra), with only the weights the app uses
+   Test Live: copied from the design canvas, with only the weights the app uses
    (400, 500, 700). Satoshi is free for personal and commercial use (checked 2026-12-23). */
 @font-face {
   font-family: 'Satoshi';
@@ -35,62 +34,62 @@
   /* ============================================================
      COLOR — FOUNDATION
      ============================================================ */
-  --leyra-forest-green: #395e50; /* Primary brand green */
-  --leyra-dark-forest-green: #1d3028; /* Gradient partner / deeper surfaces */
-  --leyra-onyx-black: #09100e; /* Headings / high-contrast surfaces */
-  --leyra-white-smoke: #f5f5f5; /* Primary light background */
+  --forest-green: #395e50; /* Primary brand green */
+  --dark-forest-green: #1d3028; /* Gradient partner / deeper surfaces */
+  --onyx-black: #09100e; /* Headings / high-contrast surfaces */
+  --white-smoke: #f5f5f5; /* Primary light background */
 
   /* ---------- Accent (use with intention) ---------- */
-  --leyra-rosewood: #a05c7b;
-  --leyra-light-purple: #89a1ef;
-  --leyra-bright-green: #16a073; /* Success / CTAs / positive */
-  --leyra-grapefruit: #ff6b6b; /* Error / destructive */
-  --leyra-saffron: #f4a942; /* Warning / highlight */
+  --rosewood: #a05c7b;
+  --light-purple: #89a1ef;
+  --bright-green: #16a073; /* Success / CTAs / positive */
+  --grapefruit: #ff6b6b; /* Error / destructive */
+  --saffron: #f4a942; /* Warning / highlight */
 
   /* ---------- Gradient partners (darker shade in same family) ---------- */
-  --leyra-dark-rosewood: #3a212d;
-  --leyra-dark-purple: #4f5c89;
-  --leyra-dark-green: #083a2a;
-  --leyra-dark-grapefruit: #994040;
-  --leyra-dark-saffron: #8e6226;
+  --dark-rosewood: #3a212d;
+  --dark-purple: #4f5c89;
+  --dark-green: #083a2a;
+  --dark-grapefruit: #994040;
+  --dark-saffron: #8e6226;
 
   /* ---------- Neutral greys ---------- */
-  --leyra-charcoal: #434948; /* Body text (softer than onyx) */
-  --leyra-slate-grey: #6b7370; /* Subtitles / metadata */
-  --leyra-cloud-grey: #d8dbda; /* Dividers / borders / subtle UI */
+  --charcoal: #434948; /* Body text (softer than onyx) */
+  --slate-grey: #6b7370; /* Subtitles / metadata */
+  --cloud-grey: #d8dbda; /* Dividers / borders / subtle UI */
 
   /* ============================================================
      SEMANTIC TOKENS — light surface (default)
      ============================================================ */
-  --bg: var(--leyra-white-smoke);
+  --bg: var(--white-smoke);
   --bg-elevated: #ffffff;
   --bg-sunken: #ecedec;
 
-  --fg: var(--leyra-onyx-black); /* Headings */
-  --fg-body: var(--leyra-charcoal); /* Long-form body */
-  --fg-muted: var(--leyra-slate-grey); /* Metadata, captions */
-  --fg-inverse: var(--leyra-white-smoke);
+  --fg: var(--onyx-black); /* Headings */
+  --fg-body: var(--charcoal); /* Long-form body */
+  --fg-muted: var(--slate-grey); /* Metadata, captions */
+  --fg-inverse: var(--white-smoke);
 
-  --border: var(--leyra-cloud-grey);
+  --border: var(--cloud-grey);
   --border-strong: #b8bcbb;
 
-  --accent: var(--leyra-forest-green);
+  --accent: var(--forest-green);
   --accent-hover: #2e4d42;
-  --accent-pressed: var(--leyra-dark-forest-green);
-  --accent-fg: var(--leyra-white-smoke);
+  --accent-pressed: var(--dark-forest-green);
+  --accent-fg: var(--white-smoke);
   --accent-soft-bg: #e6ede9; /* 10% tint of forest green */
 
-  --success: var(--leyra-bright-green);
-  --warning: var(--leyra-saffron);
-  --danger: var(--leyra-grapefruit);
-  --info: var(--leyra-light-purple);
+  --success: var(--bright-green);
+  --warning: var(--saffron);
+  --danger: var(--grapefruit);
+  --info: var(--light-purple);
 
   /* Gradient tokens — large surfaces only (hero, banner, background). */
-  --grad-forest: linear-gradient(135deg, var(--leyra-forest-green) 0%, var(--leyra-dark-forest-green) 100%);
-  --grad-rosewood: linear-gradient(135deg, var(--leyra-rosewood) 0%, var(--leyra-dark-rosewood) 100%);
-  --grad-purple: linear-gradient(135deg, var(--leyra-light-purple) 0%, var(--leyra-dark-purple) 100%);
-  --grad-grapefruit: linear-gradient(135deg, var(--leyra-grapefruit) 0%, var(--leyra-dark-grapefruit) 100%);
-  --grad-saffron: linear-gradient(135deg, var(--leyra-saffron) 0%, var(--leyra-dark-saffron) 100%);
+  --grad-forest: linear-gradient(135deg, var(--forest-green) 0%, var(--dark-forest-green) 100%);
+  --grad-rosewood: linear-gradient(135deg, var(--rosewood) 0%, var(--dark-rosewood) 100%);
+  --grad-purple: linear-gradient(135deg, var(--light-purple) 0%, var(--dark-purple) 100%);
+  --grad-grapefruit: linear-gradient(135deg, var(--grapefruit) 0%, var(--dark-grapefruit) 100%);
+  --grad-saffron: linear-gradient(135deg, var(--saffron) 0%, var(--dark-saffron) 100%);
 
   /* ============================================================
      TYPOGRAPHY
@@ -179,33 +178,32 @@
    DARK SURFACE — forest-first dark mode (opt-in via .on-dark)
    ============================================================ */
 .on-dark {
-  --bg: var(--leyra-dark-forest-green);
+  --bg: var(--dark-forest-green);
   --bg-elevated: #234038;
   --bg-sunken: #0f1f19;
 
-  --fg: var(--leyra-white-smoke);
+  --fg: var(--white-smoke);
   --fg-body: #d8dbda;
   --fg-muted: #9fa9a5;
-  --fg-inverse: var(--leyra-onyx-black);
+  --fg-inverse: var(--onyx-black);
 
   --border: rgba(245, 245, 245, 0.12);
   --border-strong: rgba(245, 245, 245, 0.24);
 
-  --accent: var(--leyra-bright-green);
+  --accent: var(--bright-green);
   --accent-hover: #13906a;
   --accent-pressed: #0d7656;
-  --accent-fg: var(--leyra-onyx-black);
+  --accent-fg: var(--onyx-black);
   --accent-soft-bg: rgba(22, 160, 115, 0.14);
 }
 
 /* ============================================================
    SEMANTIC ELEMENT STYLES
    ============================================================
-   Use as defaults via `.leyra-prose` or class selectors.
+   Use as defaults via `.prose` or class selectors.
    Avoids clobbering host pages. */
 
-.leyra-prose,
-.leyra-type {
+.prose {
   font-family: var(--font-sans);
   color: var(--fg-body);
   font-weight: var(--fw-regular);
@@ -215,7 +213,6 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-.leyra-hero,
 .t-hero {
   font-family: var(--font-sans);
   font-weight: var(--fw-bold);
@@ -224,7 +221,6 @@
   letter-spacing: -0.01em;
   color: var(--fg);
 }
-.leyra-h1,
 .t-h1 {
   font-family: var(--font-sans);
   font-weight: var(--fw-bold);
@@ -233,7 +229,6 @@
   letter-spacing: -0.01em;
   color: var(--fg);
 }
-.leyra-h2,
 .t-h2 {
   font-family: var(--font-sans);
   font-weight: var(--fw-bold);
@@ -241,7 +236,6 @@
   line-height: var(--t-h2-lh);
   color: var(--fg);
 }
-.leyra-h3,
 .t-h3 {
   font-family: var(--font-sans);
   font-weight: var(--fw-bold);
@@ -249,7 +243,6 @@
   line-height: var(--t-h3-lh);
   color: var(--fg);
 }
-.leyra-h4,
 .t-h4 {
   font-family: var(--font-sans);
   font-weight: var(--fw-bold);
@@ -289,7 +282,7 @@
 .t-eyebrow {
   font-size: var(--t-caption-size);
   line-height: var(--t-caption-lh);
-  color: var(--leyra-forest-green);
+  color: var(--forest-green);
   font-weight: var(--fw-medium);
   text-transform: uppercase;
   letter-spacing: 0.12em;

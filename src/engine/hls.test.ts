@@ -100,7 +100,7 @@ describe('HLS media playlists', () => {
     tl.apply('programChange', t(100)); // 101 → Program 2
     const pl = hlsMedia(tl, { kind: 'video', id: '720p' }, t(105));
     expect(pl).toContain(
-      `#EXT-X-DATERANGE:ID="program-101",CLASS="com.leyra.test-live.program",START-DATE="${new Date(101 * 6000).toISOString()}",X-PROGRAM-NUMBER=2,X-PROGRAM-TITLE="Program 2"\n#EXTINF:6.00000,\n720p/101.m4s`,
+      `#EXT-X-DATERANGE:ID="program-101",CLASS="test-live.program",START-DATE="${new Date(101 * 6000).toISOString()}",X-PROGRAM-NUMBER=2,X-PROGRAM-TITLE="Program 2"\n#EXTINF:6.00000,\n720p/101.m4s`,
     );
     expect(pl.match(/DATERANGE/g)).toHaveLength(1);
     expect(pl).not.toContain('DISCONTINUITY\n');

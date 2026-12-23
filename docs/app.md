@@ -11,7 +11,7 @@ The Electron app around the engine: the **Control room** UI (design: the canvas 
 | `src/preload/index.ts` | The only bridge: `window.testLive` (`TestLiveApi`). Built as CommonJS (`out/preload/index.cjs`): sandboxed preload scripts can't be ES modules. |
 | `src/shared/ipc.ts` | The contract: `AppSnapshot` (what the UI sees) and `TestLiveApi` (what it can ask for). |
 | `src/shared/format.ts`, `app-settings.ts` | UI text (summaries, the event log, URLs) and settings validation, unit-tested. |
-| `src/renderer/` | React UI: `App.tsx` (Control room), `components/` (sidebar, channel detail, preview, live controls, stream URLs, channel card, channel settings sheet, app settings with the HTTPS section, device setup, QR dialog). Leyra tokens in `assets/leyra.css` (copied from the design canvas, Satoshi 400/500/700 in `assets/fonts/`), the rest in `styles.css`. Icons: Lucide. |
+| `src/renderer/` | React UI: `App.tsx` (Control room), `components/` (sidebar, channel detail, preview, live controls, stream URLs, channel card, channel settings sheet, app settings with the HTTPS section, device setup, QR dialog). Theme tokens in `assets/theme.css` (copied from the design canvas, Satoshi 400/500/700 in `assets/fonts/`), the rest in `styles.css`. Icons: Lucide. |
 
 ## How the UI gets its state
 

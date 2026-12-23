@@ -107,7 +107,7 @@ The live controls follow a state machine (`src/shared/live-state.ts`): Live ⇄ 
 **Subtitles** (English, Magyar; never default): one cue per second, `[EN] 14:32:07 · Program 3`. HLS gets WebVTT segments with `X-TIMESTAMP-MAP` (the 33-bit MPEG-TS value wraps after ~26.5 h of media time, as in real streams); DASH gets `wvtt` in fMP4 from the engine's own box writer.
 
 **Manifests.**
-- HLS: fMP4 with `EXT-X-MAP`, `EXT-X-PROGRAM-DATE-TIME`, a sliding window. Missing segments are left out and the next one gets `EXT-X-DISCONTINUITY` + date-time; media sequence numbers stay stable across reloads. Program starts get `EXT-X-DATERANGE` (class `com.leyra.test-live.program`). `EXT-X-ENDLIST` after End.
+- HLS: fMP4 with `EXT-X-MAP`, `EXT-X-PROGRAM-DATE-TIME`, a sliding window. Missing segments are left out and the next one gets `EXT-X-DISCONTINUITY` + date-time; media sequence numbers stay stable across reloads. Program starts get `EXT-X-DATERANGE` (class `test-live.program`). `EXT-X-ENDLIST` after End.
 - DASH: dynamic, one Period, an explicit `SegmentTimeline` per AdaptationSet with `$Time$` URLs; a gap is a jump in `S@t`. Program starts are Events in an `EventStream`. After End the MPD is final (no `minimumUpdatePeriod`, a `mediaPresentationDuration`), still `type="dynamic"` so Go live continues on the same URL. Players must reload after Go live either way.
 
 **Cache and pre-render.** Rendered segments go into one LRU cache (300 MB, shared by all channels), with in-flight de-duplication. When a new segment starts, it is pre-rendered for every rendition a player fetched in the last 30 s, so players get cache hits. A DVR viewer's next segment is warmed as well. At most 4 FFmpeg renders run at once.

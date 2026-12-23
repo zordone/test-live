@@ -21,7 +21,7 @@ export function mainWindowOptions(preload: string): BrowserWindowConstructorOpti
     titleBarStyle: 'hidden',
     trafficLightPosition: TRAFFIC_LIGHTS,
     show: false,
-    // The design's background (Leyra dark forest green), so nothing flashes while the UI loads.
+    // The design's background (dark forest green), so nothing flashes while the UI loads.
     backgroundColor: '#1D3028',
     webPreferences: {
       preload,

@@ -1,5 +1,5 @@
-/* Test Live UI. Values follow the design canvas (artboards Control room, Channel settings, App settings) on the Leyra
-   tokens (assets/leyra.css, dark surface: .on-dark).
+/* Test Live UI. Values follow the design canvas (artboards Control room, Channel settings, App settings) on the theme
+   tokens (assets/theme.css, dark surface: .on-dark).
 
    Shapes, the same everywhere:
    - controls (buttons, inputs, toggle chips, segmented controls): --radius-sm
@@ -22,7 +22,7 @@ body,
   margin: 0;
 }
 body {
-  background: var(--leyra-dark-forest-green);
+  background: var(--dark-forest-green);
   color: #d8dbda;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;

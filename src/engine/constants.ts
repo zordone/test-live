@@ -28,8 +28,8 @@ export const SUBTITLES: readonly SubtitleTrack[] = [
 ];
 
 /** HLS DATERANGE class and DASH EventStream scheme for program markers. */
-export const PROGRAM_MARKER_CLASS = 'com.leyra.test-live.program';
-export const PROGRAM_MARKER_SCHEME = 'urn:com:leyra:test-live:program:2026';
+export const PROGRAM_MARKER_CLASS = 'test-live.program';
+export const PROGRAM_MARKER_SCHEME = 'urn:test-live:program:2026';
 
 /** A rendition counts as "requested" (worth pre-rendering) this long after a player last fetched it. */
 export const PRERENDER_IDLE_MS = 30_000;
