@@ -23,8 +23,8 @@ What the automated checks (`yarn test:integration`, `yarn test:smoke`) can't cov
 The `.dmg` must arrive the way a teammate gets it, so that it carries the **quarantine flag**. A copy built on this Mac has no flag and opens without any check.
 
 1. Quit Test Live if it runs, and move `/Applications/Test Live.app` to the Trash.
-2. Send `dist/Test-Live-0.1.0-arm64.dmg` to yourself (Slack, or upload it somewhere and download it in the browser). Download it into `~/Downloads`.
-3. Check the flag: `xattr -p com.apple.quarantine ~/Downloads/Test-Live-0.1.0-arm64.dmg` prints a value (no "No such xattr").
+2. Send `dist/Test-Live-<version>-arm64.dmg` to yourself (Slack, or upload it somewhere and download it in the browser). Download it into `~/Downloads`.
+3. Check the flag: `xattr -p com.apple.quarantine ~/Downloads/Test-Live-<version>-arm64.dmg` prints a value (no "No such xattr").
 4. Open the `.dmg` and drag **Test Live** to **Applications**. Check that the window looks as designed: the hill, the arrow, the labels readable.
 5. Launch it from Applications. **Expected:** macOS says it can't check the app. Click **Done**.
 6. **System Settings → Privacy & Security**, scroll down: **Open Anyway** next to "Test Live was blocked". Click it and confirm (password or Touch ID). **Expected:** the app opens. Later launches open without asking.

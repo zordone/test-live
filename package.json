@@ -1,6 +1,6 @@
 {
   "name": "test-live",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Local, synthetic live streams (HLS + DASH) for testing live features of web clients",
   "type": "module",
