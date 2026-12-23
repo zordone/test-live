@@ -1,12 +1,9 @@
-import { ChevronLeft, QrCode as QrIcon, ShieldCheck, X } from 'lucide-react';
+import { QrCode as QrIcon, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { isValidPort, PORT_RANGE } from '../../shared/app-settings.ts';
 import { deviceHost } from '../../shared/format.ts';
 import type { AppSnapshot, KeepAwakeMode } from '../../shared/ipc.ts';
-import { DeviceSetup } from './DeviceSetup.tsx';
 import { Overlay } from './Overlay.tsx';
-
-export type SettingsView = 'main' | 'device';
 
 const KEEP_AWAKE: { id: KeepAwakeMode; title: string; desc: string }[] = [
   { id: 'off', title: 'Off', desc: 'Your Mac sleeps as usual. Live channels pause while it sleeps.' },
@@ -152,73 +149,61 @@ function MacTrust({ snapshot }: { snapshot: AppSnapshot }) {
 
 interface AppSettingsDialogProps {
   snapshot: AppSnapshot;
-  view: SettingsView;
-  onView: (v: SettingsView) => void;
+  onDeviceSetup: () => void;
   onClose: () => void;
 }
 
-export function AppSettingsDialog({ snapshot, view, onView, onClose }: AppSettingsDialogProps) {
+export function AppSettingsDialog({ snapshot, onDeviceSetup, onClose }: AppSettingsDialogProps) {
   const { settings, server, versions } = snapshot;
   return (
     <Overlay variant="dialog" labelledBy="as-title" onClose={onClose}>
       <header className="overlay-head">
-        {view === 'device' && (
-          <button className="btn ghost icon-btn-lg" aria-label="Back to app settings" onClick={() => onView('main')}>
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-        )}
         <h2 id="as-title" className="t-h3">
-          {view === 'device' ? 'Set up a device' : 'App settings'}
+          App settings
         </h2>
         <button className="btn ghost icon-btn-lg" aria-label="Close" onClick={onClose}>
           <X size={18} aria-hidden />
         </button>
       </header>
 
-      {view === 'device' ? (
-        <div className="overlay-body">
-          <DeviceSetup snapshot={snapshot} />
-        </div>
-      ) : (
-        <div className="overlay-body">
-          <fieldset className="options">
-            <legend className="section-title-bold">Keep Mac awake</legend>
-            {KEEP_AWAKE.map((o) => (
-              <label key={o.id} className={settings.keepAwake === o.id ? 'option checked' : 'option'}>
-                <input
-                  type="radio"
-                  name="keep-awake"
-                  checked={settings.keepAwake === o.id}
-                  onChange={() => void window.testLive.setSettings({ keepAwake: o.id })}
-                />
-                <span className="option-text">
-                  <span className="option-title">{o.title}</span>
-                  <span className="desc">{o.desc}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          {/* Re-created when the saved ports change, so the fields show what is in use. */}
-          <Ports key={`${settings.ports.http}-${settings.ports.https}`} snapshot={snapshot} />
-
-          <div className="panel">
-            <div className="panel-text">
-              <span className="section-title-bold">Phones and other devices</span>
-              <span className="desc">
-                Streams are reachable at <span className="host">{deviceHost(server) || '…'}</span> on your network. For
-                HTTPS, each device needs the local certificate once.
+      <div className="overlay-body">
+        <fieldset className="options">
+          <legend className="section-title-bold">Keep Mac awake</legend>
+          {KEEP_AWAKE.map((o) => (
+            <label key={o.id} className={settings.keepAwake === o.id ? 'option checked' : 'option'}>
+              <input
+                type="radio"
+                name="keep-awake"
+                checked={settings.keepAwake === o.id}
+                onChange={() => void window.testLive.setSettings({ keepAwake: o.id })}
+              />
+              <span className="option-text">
+                <span className="option-title">{o.title}</span>
+                <span className="desc">{o.desc}</span>
               </span>
-            </div>
-            <button className="btn secondary btn-lg" onClick={() => onView('device')}>
-              <QrIcon size={16} aria-hidden />
-              Set up a device
-            </button>
-          </div>
+            </label>
+          ))}
+        </fieldset>
 
-          <MacTrust snapshot={snapshot} />
+        {/* Re-created when the saved ports change, so the fields show what is in use. */}
+        <Ports key={`${settings.ports.http}-${settings.ports.https}`} snapshot={snapshot} />
+
+        <div className="panel">
+          <div className="panel-text">
+            <span className="section-title-bold">Phones and other devices</span>
+            <span className="desc">
+              Streams are reachable at <span className="host">{deviceHost(server) || '…'}</span> on your network. For
+              HTTPS, each device needs the local certificate once.
+            </span>
+          </div>
+          <button className="btn secondary btn-lg" onClick={onDeviceSetup}>
+            <QrIcon size={16} aria-hidden />
+            Set up a device
+          </button>
         </div>
-      )}
+
+        <MacTrust snapshot={snapshot} />
+      </div>
 
       <footer className="overlay-foot">
         <span className="version foot-left">

@@ -198,6 +198,13 @@ async function run(app: ElectronApplication): Promise<void> {
     .first()
     .waitFor();
   ok('QR codes for the network URLs, HTTPS on request');
+  await shot(page, '8b-qr-code-https');
+  // Set up a device from here, and back to the QR codes.
+  await page.getByRole('dialog').getByRole('button', { name: 'Set up a device' }).click();
+  await page.getByRole('img', { name: /^QR code: http:\/\/.+\/ca$/ }).waitFor();
+  await page.getByRole('button', { name: 'Back to the QR codes' }).click();
+  await page.getByRole('dialog', { name: 'For other devices' }).waitFor();
+  ok('QR codes → Set up a device → back to the QR codes');
   await page.keyboard.press('Escape');
   await waitText('the card follows the HTTPS choice', page.getByTestId('url-hls'), /^https:\/\//);
 
@@ -209,6 +216,14 @@ async function run(app: ElectronApplication): Promise<void> {
   await page.getByRole('img', { name: /^QR code: http:\/\/.+\/ca$/ }).waitFor();
   ok('App settings → Set up a device: QR code to http://…/ca');
   await shot(page, '10-device-setup');
+  await page.getByRole('button', { name: 'Back to app settings' }).click();
+  await page.getByText('Keep Mac awake').waitFor();
+  await page.keyboard.press('Escape');
+  // From the sidebar's network footer: nowhere to go back to.
+  await page.locator('.network-footer').click();
+  await page.getByRole('dialog', { name: 'Set up a device' }).waitFor();
+  if (await page.getByRole('button', { name: /^Back to/ }).count()) throw new Error('a back button with nowhere to go');
+  ok('Set up a device goes back where it was opened from (or has no back button)');
   await page.keyboard.press('Escape');
 
   // Stop

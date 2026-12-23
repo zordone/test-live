@@ -3,21 +3,25 @@ import { useState } from 'react';
 import { defaultPreset, newChannelId, type ChannelPreset } from '../shared/channel-preset.ts';
 import type { UrlChoice } from '../shared/format.ts';
 import type { AppSnapshot } from '../shared/ipc.ts';
-import { AppSettingsDialog, type SettingsView } from './components/AppSettingsDialog.tsx';
+import { AppSettingsDialog } from './components/AppSettingsDialog.tsx';
 import { ChannelDetail } from './components/ChannelDetail.tsx';
 import { ChannelSheet } from './components/ChannelSheet.tsx';
+import { DeviceSetupDialog } from './components/DeviceSetup.tsx';
 import { QrDialog } from './components/QrDialog.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { useSnapshot } from './use-snapshot.ts';
 
 type Sheet = { preset: ChannelPreset; isNew: boolean } | null;
+/** The one dialog open on top of the Control room. Set up a device remembers where it was opened from. */
+type Dialog = null | 'settings' | 'qr' | { device: 'main' | 'settings' | 'qr' };
 
 /** The Control room: channel list on the left, the selected channel on the right, sheets and dialogs on top. */
 export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [settings, setSettings] = useState<SettingsView | null>(null);
-  const [qrOpen, setQrOpen] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const close = () => setDialog(null);
+  const device = typeof dialog === 'object' && dialog ? dialog.device : null;
   const [urls, setUrls] = useState<UrlChoice>({ mode: 'local', https: false });
 
   const selected = snapshot.channels.find((c) => c.preset.id === selectedId) ?? snapshot.channels[0] ?? null;
@@ -32,8 +36,8 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
         selectedId={selected?.preset.id ?? null}
         onSelect={setSelectedId}
         onNewChannel={newChannel}
-        onAppSettings={() => setSettings('main')}
-        onDeviceSetup={() => setSettings('device')}
+        onAppSettings={() => setDialog('settings')}
+        onDeviceSetup={() => setDialog({ device: 'main' })}
       />
       {snapshot.server.error && !selected && (
         <main className="detail">
@@ -49,7 +53,7 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
           urls={urls}
           onUrls={setUrls}
           onSettings={() => setSheet({ preset: selected.preset, isNew: false })}
-          onShowQr={() => setQrOpen(true)}
+          onShowQr={() => setDialog('qr')}
         />
       ) : (
         !snapshot.server.error && (
@@ -74,16 +78,34 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
           onSaved={setSelectedId}
         />
       )}
-      {settings && (
-        <AppSettingsDialog snapshot={snapshot} view={settings} onView={setSettings} onClose={() => setSettings(null)} />
+      {dialog === 'settings' && (
+        <AppSettingsDialog
+          snapshot={snapshot}
+          onDeviceSetup={() => setDialog({ device: 'settings' })}
+          onClose={close}
+        />
       )}
-      {qrOpen && selected && (
+      {dialog === 'qr' && selected && (
         <QrDialog
           channel={selected}
           snapshot={snapshot}
           https={urls.https}
           onHttps={(https) => setUrls({ ...urls, https })}
-          onClose={() => setQrOpen(false)}
+          onDeviceSetup={() => setDialog({ device: 'qr' })}
+          onClose={close}
+        />
+      )}
+      {device && (
+        <DeviceSetupDialog
+          snapshot={snapshot}
+          back={
+            device === 'settings'
+              ? { label: 'app settings', onBack: () => setDialog('settings') }
+              : device === 'qr' && selected
+                ? { label: 'the QR codes', onBack: () => setDialog('qr') }
+                : undefined
+          }
+          onClose={close}
         />
       )}
     </div>

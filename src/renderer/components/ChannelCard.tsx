@@ -31,7 +31,6 @@ export function ChannelCard({ channel }: { channel: ChannelView }) {
           <dd>15 min, auto-advance</dd>
         </div>
       </dl>
-      <span className="small-muted">Always on: HLS + DASH · subtitles EN, HU</span>
     </section>
   );
 }

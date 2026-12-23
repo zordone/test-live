@@ -1,4 +1,4 @@
-import { Check, Copy, X } from 'lucide-react';
+import { Check, Copy, QrCode as QrIcon, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { baseUrl, streamUrls } from '../../shared/format.ts';
 import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
@@ -15,6 +15,7 @@ export function QrDialog({
   snapshot,
   https,
   onHttps,
+  onDeviceSetup,
   onClose,
 }: {
   channel: ChannelView;
@@ -22,6 +23,7 @@ export function QrDialog({
   /** Shared with the Stream URLs card. */
   https: boolean;
   onHttps: (https: boolean) => void;
+  onDeviceSetup: () => void;
   onClose: () => void;
 }) {
   const { server } = snapshot;
@@ -74,23 +76,33 @@ export function QrDialog({
           ))}
         </div>
         {httpsAvailable && (
-          <div className="switch-row panel-plain">
-            <div className="switch-text">
-              <span className="section-title">Use HTTPS</span>
-              <span className="desc">
-                Only needed when the page that plays the stream is on HTTPS. The device needs the local certificate
-                once: App settings → Set up a device.
-              </span>
+          <div className="stack-3 panel-plain">
+            <div className="switch-row">
+              <div className="switch-text">
+                <span className="section-title">Use HTTPS</span>
+                <span className="desc">Only needed when the page that plays the stream is on HTTPS.</span>
+              </div>
+              <button
+                className="switch"
+                role="switch"
+                aria-checked={https}
+                aria-label="Use HTTPS"
+                onClick={() => onHttps(!https)}
+              >
+                <span className="knob" />
+              </button>
             </div>
-            <button
-              className="switch"
-              role="switch"
-              aria-checked={https}
-              aria-label="Use HTTPS"
-              onClick={() => onHttps(!https)}
-            >
-              <span className="knob" />
-            </button>
+            {https && (
+              <div className="panel reveal">
+                <div className="panel-text">
+                  <span className="desc">Each device needs the local certificate once.</span>
+                </div>
+                <button className="btn secondary btn-lg" onClick={onDeviceSetup}>
+                  <QrIcon size={16} aria-hidden />
+                  Set up a device
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

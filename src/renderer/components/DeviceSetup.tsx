@@ -1,5 +1,7 @@
+import { ChevronLeft, X } from 'lucide-react';
 import { deviceHost } from '../../shared/format.ts';
 import type { AppSnapshot } from '../../shared/ipc.ts';
+import { Overlay } from './Overlay.tsx';
 import { QrCode } from './QrCode.tsx';
 
 /**
@@ -58,5 +60,35 @@ export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
         </div>
       </div>
     </div>
+  );
+}
+
+interface DeviceSetupDialogProps {
+  snapshot: AppSnapshot;
+  /** The dialog it was opened from, to go back to; none when opened from the main view. */
+  back?: { label: string; onBack: () => void };
+  onClose: () => void;
+}
+
+export function DeviceSetupDialog({ snapshot, back, onClose }: DeviceSetupDialogProps) {
+  return (
+    <Overlay variant="dialog" labelledBy="ds-title" onClose={onClose}>
+      <header className="overlay-head">
+        {back && (
+          <button className="btn ghost icon-btn-lg" aria-label={`Back to ${back.label}`} onClick={back.onBack}>
+            <ChevronLeft size={18} aria-hidden />
+          </button>
+        )}
+        <h2 id="ds-title" className="t-h3">
+          Set up a device
+        </h2>
+        <button className="btn ghost icon-btn-lg" aria-label="Close" onClick={onClose}>
+          <X size={18} aria-hidden />
+        </button>
+      </header>
+      <div className="overlay-body">
+        <DeviceSetup snapshot={snapshot} />
+      </div>
+    </Overlay>
   );
 }
