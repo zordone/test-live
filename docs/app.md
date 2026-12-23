@@ -19,7 +19,10 @@ Main pushes an `AppSnapshot` after every change and once a second (timers, playe
 
 - **Badge and controls** follow `live.status` (after scheduled events, so a click shows at once); the outage timer counts from the boundary where the outage took effect (`live.outageSince`).
 - **Event log:** start/stop lines from the controller plus the channel's timeline events (`timelineLog`), newest first, the last 3.
-- **Saved vs running settings:** a running channel keeps the preset it started with (`runningPreset`); saving changes shows "Restart to apply" in the channel card and the settings sheet.
+- **Saved vs running settings:** a running channel keeps the preset it started with (`runningPreset`). The sheet saves (new or off-air channel, or a rename, which a running channel takes at once) or, when a live channel's stream settings changed, "Save and restart".
+- **Network URLs:** plain HTTP on the Mac's IP (`deviceHost`), or HTTPS on the same IP behind one "Use HTTPS" switch, shared by the Stream URLs card and the QR dialog.
+- **Window:** hidden title bar (traffic lights over the sidebar's top strip, `--titlebar-h`); size and place saved to `<userData>/window-state.json` and restored when still on a screen (`src/main/window-state.ts`).
+- **Controls:** one per kind of choice, in `components/Controls.tsx` (segmented, toggle chip, range); the shape rules are at the top of `styles.css`.
 - **Ports:** changing a port in App settings moves the listeners at once; running channels go on (players need the new URLs).
 
 ## Preview
@@ -33,4 +36,4 @@ Presets and settings live in memory (the app starts with "Default" each time), K
 ## Tests
 
 - `yarn test`: `app-controller.test.ts` (live controls through the state machine, add/save/restart/stop/delete, settings and port moves), `src/shared/*.test.ts`, and render tests of the Control room and the settings sheet (`src/renderer/App.test.tsx`).
-- `yarn test:smoke`: builds the app and drives it with Playwright for Electron (`tests/integration/app-smoke.ts`): start Default → program change → outage on/off → end → go live → add a channel with DVR on → start it, plus the preview playing (again after Go live), the preview not counting as a player, the network URLs, the QR codes and the settings screens. It runs with a temporary `userData` (its own CA, never the keychain) and saves a screenshot of every screen to `out/screenshots/` (`--shots <dir>` to change). About 1.5 minutes.
+- `yarn test:smoke`: builds the app and drives it with Playwright for Electron (`tests/integration/app-smoke.ts`): start Default → program change → outage on/off → end → go live → add a channel with DVR on → start it → "Save and restart" with a changed setting, plus the preview playing (again after Go live), the preview not counting as a player, the network URL (fetched over the IP), the QR codes, the settings screens, and a relaunch that restores the window's place. It runs with a temporary `userData` (its own CA, never the keychain) and saves a screenshot of every screen to `out/screenshots/` (`--shots <dir>` to change). About 1.5 minutes.
