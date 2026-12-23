@@ -57,13 +57,13 @@ dmg:
   title: Test Live ${version}
   artifactName: Test-Live-${version}-arm64.${ext}
   # The window's picture (build/dmg-background.svg, rendered by scripts/dmg-background.ts, with background@2x.png next
-  # to it for Retina); the window takes its size, 540 × 380. The positions match the slots drawn in it.
+  # to it for Retina); the window takes its size, 540 × 380. The positions put the icons on the hill drawn in it.
   background: out/dmg/background.png
   iconSize: 80
   contents:
     - x: 140
-      y: 180
+      y: 165
     - x: 400
-      y: 180
+      y: 165
       type: link
       path: /Applications

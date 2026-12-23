@@ -18,6 +18,9 @@ What Test Live bundles, and under which license. The full texts ship with the ap
 | [uqr](https://github.com/unjs/uqr) | MIT | The QR codes. |
 | [Satoshi](https://www.fontshare.com/fonts/satoshi) by Indian Type Foundry (designed by Deni Anggara) | Fontshare's free font license (free for personal and commercial use; the font names ITF as its owner) | The UI's font. |
 
+Not shipped, but used to build: [Fredoka](https://github.com/hafontia/Fredoka-One) (SIL Open Font License 1.1) draws the
+`.dmg` window's headline; only the picture ships. Its file and license are in `build/fonts/`.
+
 **FFmpeg and the GPL.** Test Live passes on FFmpeg unchanged, as the binaries its builder publishes. That's fine for use
 within the company. Passing the `.dmg` on outside the company distributes GPL software, which means offering its
 source code with it: FFmpeg's source
