@@ -83,6 +83,18 @@ yarn record-demo     # re-records docs/demo.gif and docs/demo.mp4 from the packa
 
 **The demo** (`scripts/record-demo.ts`): Playwright for Electron drives the packaged app with a fresh, temporary `userData` (the first-run Default, its own CA). It draws a cursor with a click ripple, the captions and the window's traffic lights into the page, since the real ones aren't captured. It records the page through Chromium's screencast (frames with timestamps), and plays the waits for the stream 12× faster (going live, a change crossing the preview's live delay). FFmpeg then makes `docs/demo.mp4` (H.264, full resolution) and `docs/demo.gif` (960 px, 15 fps, a 128-color palette; the script fails if it is over 8 MB). It takes about 2 minutes. Change the story in `record()`. `--keep-frames` keeps the raw frames. It refuses to start while port 7357 or 7358 is taken (usually another Test Live running), which would put a "port is taken" notice in the clip.
 
+## Releasing
+
+Bump `version` in `package.json`, commit, then `yarn release` (`scripts/release.ts`). Once: `gh auth login`, and an `origin` remote that is the repo in `package.json`'s `homepage`. It takes about 10 minutes:
+
+1. **Preflight:** on `main` with nothing uncommitted, `origin` is that repo, `gh` is logged in, `origin/main` has nothing `main` lacks, and neither the tag `v<version>` nor its release exists.
+2. **FFmpeg's source code** for the GPL: `out/release/test-live-<version>-ffmpeg-sources.tar`, from the pinned and checked downloads cached in `vendor/ffmpeg-sources/` (about 300 MB, the first time). What's in it and why: [Licenses](licenses.md#ffmpeg-and-the-gpl).
+3. **Checks and a new `.dmg`:** `yarn lint`, `yarn typecheck`, `yarn test`, then `yarn dist` from an emptied `dist/` and `yarn test:smoke:dist` on that app. The integration suite (11 minutes) isn't part of it: run it before, when the engine changed.
+4. **`SHA256SUMS.txt` and the release notes** (`out/release/notes.md`): install steps, the commits since the last tag, where FFmpeg's source is, and the checksums.
+5. **Asks before anything goes public.** On a yes: an annotated tag `v<version>` on the checked commit, one atomic push of `main` and the tag, and `gh release create` with the `.dmg`, the sources and the checksums. If that last step fails, it prints the command to finish it.
+
+`yarn release --dry-run` does everything up to the question and stops; `--draft` creates the release as a draft, to look at and publish on GitHub.
+
 ## Tests
 
 - `yarn test`: `app-controller.test.ts` (live controls through the state machine, add/save/restart/stop/delete, settings and port moves, what gets saved, Keep awake through a fake blocker, and each problem: FFmpeg missing, failing at start-up and while rendering, no free port, Try again), `store.test.ts`, `keep-awake.test.ts`, `quit.test.ts`, `src/shared/*.test.ts`, and render tests of the Control room, the settings sheet, the problem banner and notices (`src/renderer/App.test.tsx`).

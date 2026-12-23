@@ -26,12 +26,17 @@ export const PACKAGES: readonly { name: string; why: string }[] = [
   { name: 'dashjs4', why: 'the test page (dash.js 4)' },
 ];
 
-const FFMPEG_SOURCE = [
-  'FFmpeg and ffprobe 9.1 (Contents/Resources/vendor), static macOS arm64 builds from https://ffmpeg.martin-riedl.de,',
-  'built with --enable-gpl --enable-version3: licensed under the GNU General Public License, version 3 or later.',
-  'The full license: https://www.gnu.org/licenses/gpl-3.0.txt. The source code: https://ffmpeg.org/download.html',
-  '(release 9.1); the build scripts: https://ffmpeg.martin-riedl.de. Test Live runs them as separate programs.',
-].join('\n');
+/** Where the FFmpeg source is: next to the .dmg, on this version's GitHub Release (scripts/release.ts). */
+const ffmpegSource = (homepage: string, version: string) =>
+  [
+    'FFmpeg and ffprobe 9.1 (Contents/Resources/vendor), unchanged static macOS arm64 builds from',
+    'https://ffmpeg.martin-riedl.de, built with --enable-gpl --enable-version3: licensed under the GNU General Public',
+    'License, version 3 or later (its full text is below, with the licenses of the libraries built into them).',
+    'Test Live runs them as separate programs.',
+    '',
+    'Their complete source code (FFmpeg, every library built into it, and the build script) is published with this',
+    `release of Test Live: test-live-${version}-ffmpeg-sources.tar on ${homepage}/releases/tag/v${version}`,
+  ].join('\n');
 
 const rule = '='.repeat(100);
 const section = (title: string, body: string) => `${rule}\n${title}\n${rule}\n\n${body.trim()}\n`;
@@ -45,9 +50,17 @@ async function licenseText(dir: string): Promise<string> {
 
 /** The whole notice. `ffmpegNotice` is what `ffmpeg -L` prints (the license the binary was built under). */
 export async function buildNotice(root: string, ffmpegNotice: string): Promise<string> {
+  const app = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as {
+    version: string;
+    homepage: string;
+  };
+  const libraries = await readFile(path.join(root, 'build', 'licenses', 'ffmpeg-libraries.txt'), 'utf8');
   const parts = [
     'Test Live: third-party software\n\nTest Live includes the following software. Their licenses follow.\n',
-    section('FFmpeg 9.1 (GPL-3.0-or-later)', `${FFMPEG_SOURCE}\n\n\`ffmpeg -L\`:\n\n${ffmpegNotice}`),
+    section(
+      'FFmpeg 9.1 (GPL-3.0-or-later)',
+      `${ffmpegSource(app.homepage, app.version)}\n\n\`ffmpeg -L\`:\n\n${ffmpegNotice}\n\n${libraries}`,
+    ),
     section(
       'mkcert 1.4.4 (BSD-3-Clause)',
       `mkcert (Contents/Resources/vendor), https://github.com/FiloSottile/mkcert\n\n${await readFile(path.join(root, 'build', 'licenses', 'mkcert.txt'), 'utf8')}`,

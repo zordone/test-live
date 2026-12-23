@@ -31,7 +31,7 @@ export interface Artifact {
 
 // FFmpeg 9.1 static, macOS arm64, from https://ffmpeg.martin-riedl.de (Developer ID signed, GPL build).
 // The SHA256s match the site's published .sha256 files.
-const FFMPEG_BUILD = 'https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1';
+export const FFMPEG_BUILD = 'https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1';
 
 export const ARTIFACTS: readonly Artifact[] = [
   {
@@ -85,7 +85,7 @@ async function exists(file: string): Promise<boolean> {
   }
 }
 
-async function download(url: string, dest: string): Promise<void> {
+export async function download(url: string, dest: string): Promise<void> {
   let res: Response;
   try {
     res = await fetch(url, { redirect: 'follow' });

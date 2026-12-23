@@ -17,6 +17,12 @@ describe('third-party licenses', () => {
   it('has each package, FFmpeg, mkcert and Manrope with its license text', async () => {
     const notice = await buildNotice(root, 'GPL NOTICE FROM FFMPEG');
     expect(notice).toContain('GPL NOTICE FROM FFMPEG');
+    // FFmpeg's source is on this version's release, and the libraries built into it bring their licenses.
+    expect(notice).toMatch(
+      /test-live-\d+\.\d+\.\d+-ffmpeg-sources\.tar on https:\/\/github\.com\/zordone\/test-live\/releases\/tag\/v/,
+    );
+    expect(notice).toContain('x264 0.165');
+    expect(notice).toContain('GNU GENERAL PUBLIC LICENSE');
     expect(notice).toContain('Copyright (c) 2018 The mkcert Authors');
     expect(notice).toContain('The Manrope Project Authors');
     for (const { name } of PACKAGES) {

@@ -26,7 +26,7 @@ Make your own test streams in a couple of clicks!
 
 You need a Mac with Apple Silicon (M1 or later).
 
-1. Get the latest `Test-Live-<version>-arm64.dmg` and open it.
+1. Download the latest `Test-Live-<version>-arm64.dmg` from [Releases](https://github.com/zordone/test-live/releases) and open it.
 2. Drag **Test Live** to **Applications** and launch it.
 3. **The first time**, macOS stops the app, because it isn't from an identified developer (sorry). To allow it once: click **Done** when macOS says it can't check it, then go to **System Settings → Privacy & Security**, click **Open Anyway** next to "Test Live was blocked", and confirm. If you don't want to trust a download from me, you can [build the app yourself](docs/app.md#building-from-source).
 4. When you start your first channel, macOS may ask whether Test Live may **accept incoming network connections**. Click **Allow**, or phones and other computers can't reach your streams.
@@ -60,5 +60,5 @@ The app shows what went wrong and what to do in place, usually with a **Try agai
 ## More
 
 - [How the engine works](docs/engine.md): segments, manifests, URLs, the control API, HTTPS and device setup.
-- [How the app works](docs/app.md): the UI, the lifecycle, error states, tests, and **building it from source** (`yarn dist`).
-- [Licenses](docs/licenses.md): Test Live itself is MIT-licensed ([LICENSE](LICENSE)). It bundles FFmpeg (GPL v3), mkcert, hls.js, Shaka Player, dash.js and others.
+- [How the app works](docs/app.md): the UI, the lifecycle, error states, tests, **building it from source** (`yarn dist`) and releasing (`yarn release`).
+- [Licenses](docs/licenses.md): Test Live itself is MIT-licensed ([LICENSE](LICENSE)). It bundles FFmpeg (GPL v3; its source code is on each release), mkcert, hls.js, Shaka Player, dash.js and others.
