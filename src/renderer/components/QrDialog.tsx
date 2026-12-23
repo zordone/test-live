@@ -1,88 +1,98 @@
-import { X } from 'lucide-react';
-import { useState } from 'react';
-import { baseUrl, streamUrls, testPageUrl } from '../../shared/format.ts';
+import { Check, Copy, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { baseUrl, streamUrls } from '../../shared/format.ts';
 import type { AppSnapshot, ChannelView } from '../../shared/ipc.ts';
-import { HostChips } from './DeviceSetup.tsx';
 import { Overlay } from './Overlay.tsx';
 import { QrCode } from './QrCode.tsx';
 
-type What = 'hls' | 'dash' | 'page';
-const WHAT: [What, string][] = [
-  ['hls', 'HLS'],
-  ['dash', 'DASH'],
-  ['page', 'Test page'],
-];
-
-/** A channel's network URL as a QR code, for a phone: HLS, DASH or the test page; by name or IP; HTTPS or HTTP. */
+/**
+ * A channel's stream URLs as QR codes, for phones and other devices. By default the address that always works: plain
+ * HTTP on the Mac's IP (no certificate needed, no `.local` name lookup, which Android often can't do). "Use HTTPS" is
+ * for pages served over HTTPS, which can't load plain HTTP streams; the device then needs the local certificate.
+ */
 export function QrDialog({
   channel,
   snapshot,
+  https,
+  onHttps,
   onClose,
 }: {
   channel: ChannelView;
   snapshot: AppSnapshot;
+  /** Shared with the Stream URLs card. */
+  https: boolean;
+  onHttps: (https: boolean) => void;
   onClose: () => void;
 }) {
   const { server } = snapshot;
-  const hosts = [server.hostname, ...server.addresses].filter(Boolean);
-  const [what, setWhat] = useState<What>('hls');
-  const [picked, setPicked] = useState<string | null>(null);
-  const [scheme, setScheme] = useState<'https' | 'http'>(server.ports.https !== null ? 'https' : 'http');
-  const host = picked && hosts.includes(picked) ? picked : (hosts[0] ?? 'localhost');
-  const base = baseUrl(server, 'network', { host, scheme });
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(null), 1400);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+
+  const httpsAvailable = server.ports.https !== null;
+  const base = baseUrl(server, 'network', https);
   const urls = streamUrls(base, channel.preset.id);
-  const url = what === 'page' ? testPageUrl(base, channel.preset.id, 'hls') : urls[what];
-  const httpsOn = base.startsWith('https:');
+  const codes = [
+    { kind: 'HLS', url: urls.hls },
+    { kind: 'DASH', url: urls.dash },
+  ];
 
   return (
     <Overlay variant="dialog" labelledBy="qr-title" onClose={onClose}>
       <header className="overlay-head">
-        <h2 id="qr-title" className="t-h3">
-          {channel.preset.name} on a device
-        </h2>
-        <button className="btn ghost round-btn" aria-label="Close" onClick={onClose}>
+        <div className="head-text">
+          <h2 id="qr-title" className="t-h3">
+            For other devices
+          </h2>
+          <span className="desc">{channel.preset.name}: scan with a phone or tablet on the same network.</span>
+        </div>
+        <button className="btn ghost icon-btn-lg" aria-label="Close" onClick={onClose}>
           <X size={18} aria-hidden />
         </button>
       </header>
       <div className="overlay-body">
-        <div className="qr-layout">
-          <div className="qr-box">
-            <QrCode text={url} />
-            <span className="qr-url mono">{url}</span>
-          </div>
-          <div className="qr-side">
-            <div className="chips" role="group" aria-label="Open">
-              {WHAT.map(([id, label]) => (
-                <button key={id} className="chip chip-sm" aria-pressed={what === id} onClick={() => setWhat(id)}>
-                  {label}
-                </button>
-              ))}
+        <div className="qr-pair">
+          {codes.map((c) => (
+            <div key={c.kind} className="qr-box">
+              <span className="url-kind">{c.kind}</span>
+              <QrCode text={c.url} />
+              <span className="qr-url mono">{c.url}</span>
+              <button
+                className={`btn ghost btn-md copy-btn ${copied === c.url ? 'copied' : ''}`}
+                onClick={() => {
+                  void window.testLive.copyText(c.url);
+                  setCopied(c.url);
+                }}
+              >
+                {copied === c.url ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                {copied === c.url ? 'Copied' : 'Copy'}
+              </button>
             </div>
-            <HostChips hosts={hosts} value={host} onChange={setPicked} />
-            {server.ports.https !== null && (
-              <div className="chips" role="group" aria-label="Scheme">
-                {(['https', 'http'] as const).map((s) => (
-                  <button key={s} className="chip chip-sm" aria-pressed={scheme === s} onClick={() => setScheme(s)}>
-                    {s.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            )}
-            <span className="desc">
-              {httpsOn
-                ? 'HTTPS needs the local certificate on the device once: Settings → Set up a device.'
-                : 'Plain HTTP works without the certificate.'}{' '}
-              {what === 'dash' && 'Safari on iPhone can’t play DASH by itself: use the test page (Shaka).'}
-            </span>
+          ))}
+        </div>
+        {httpsAvailable && (
+          <div className="switch-row panel-plain">
+            <div className="switch-text">
+              <span className="section-title">Use HTTPS</span>
+              <span className="desc">
+                Only needed when the page that plays the stream is on HTTPS. The device needs the local certificate
+                once: App settings → Set up a device.
+              </span>
+            </div>
             <button
-              className="btn secondary btn-md"
-              style={{ alignSelf: 'flex-start' }}
-              onClick={() => void window.testLive.copyText(url)}
+              className="switch"
+              role="switch"
+              aria-checked={https}
+              aria-label="Use HTTPS"
+              onClick={() => onHttps(!https)}
             >
-              Copy address
+              <span className="knob" />
             </button>
           </div>
-        </div>
+        )}
       </div>
     </Overlay>
   );

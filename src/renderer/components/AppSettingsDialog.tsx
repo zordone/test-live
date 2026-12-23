@@ -1,6 +1,7 @@
 import { ChevronLeft, QrCode as QrIcon, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { isValidPort, PORT_RANGE } from '../../shared/app-settings.ts';
+import { deviceHost } from '../../shared/format.ts';
 import type { AppSnapshot, KeepAwakeMode } from '../../shared/ipc.ts';
 import { DeviceSetup } from './DeviceSetup.tsx';
 import { Overlay } from './Overlay.tsx';
@@ -162,14 +163,14 @@ export function AppSettingsDialog({ snapshot, view, onView, onClose }: AppSettin
     <Overlay variant="dialog" labelledBy="as-title" onClose={onClose}>
       <header className="overlay-head">
         {view === 'device' && (
-          <button className="btn ghost round-btn" aria-label="Back to settings" onClick={() => onView('main')}>
+          <button className="btn ghost icon-btn-lg" aria-label="Back to app settings" onClick={() => onView('main')}>
             <ChevronLeft size={18} aria-hidden />
           </button>
         )}
         <h2 id="as-title" className="t-h3">
-          {view === 'device' ? 'Set up a device' : 'Settings'}
+          {view === 'device' ? 'Set up a device' : 'App settings'}
         </h2>
-        <button className="btn ghost round-btn" aria-label="Close" onClick={onClose}>
+        <button className="btn ghost icon-btn-lg" aria-label="Close" onClick={onClose}>
           <X size={18} aria-hidden />
         </button>
       </header>
@@ -205,8 +206,8 @@ export function AppSettingsDialog({ snapshot, view, onView, onClose }: AppSettin
             <div className="panel-text">
               <span className="section-title-bold">Phones and other devices</span>
               <span className="desc">
-                Streams are always reachable at <span className="host">{server.hostname || '…'}</span> on your network.
-                For HTTPS, each device needs the local certificate once.
+                Streams are reachable at <span className="host">{deviceHost(server) || '…'}</span> on your network. For
+                HTTPS, each device needs the local certificate once.
               </span>
             </div>
             <button className="btn secondary btn-lg" onClick={() => onView('device')}>

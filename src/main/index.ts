@@ -1,11 +1,12 @@
-import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, screen, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { devPlayerAssets, packagedPlayerAssets } from '../engine/player-assets.ts';
 import { APP_NAME } from '../shared/app-info.ts';
 import { IPC, type SaveMode } from '../shared/ipc.ts';
 import { AppController } from './app-controller.ts';
 import { vendorDir } from './paths.ts';
-import { mainWindowOptions } from './window.ts';
+import { loadWindowState, placeWindow, saveWindowState } from './window-state.ts';
+import { mainWindowOptions, WINDOW_SIZE } from './window.ts';
 
 // One userData folder for dev and packaged builds, and the one `yarn engine` uses for its CA (<userData>/tls):
 // ~/Library/Application Support/Test Live. The smoke test points it at a temporary folder instead.
@@ -38,14 +39,51 @@ function pushSnapshot(): void {
 setInterval(pushSnapshot, 1000).unref();
 
 function createWindow(): void {
-  win = new BrowserWindow(mainWindowOptions(path.join(import.meta.dirname, '../preload/index.cjs')));
-  win.once('ready-to-show', () => win?.show());
+  // Reopen where it was last time, if that place is still on a screen.
+  const userData = app.getPath('userData');
+  const place = placeWindow(
+    loadWindowState(userData),
+    screen.getAllDisplays().map((d) => d.workArea),
+    WINDOW_SIZE,
+  );
+  const w = (win = new BrowserWindow({
+    ...mainWindowOptions(path.join(import.meta.dirname, '../preload/index.cjs')),
+    ...place.bounds,
+  }));
+  w.once('ready-to-show', () => {
+    if (place.maximized) w.maximize();
+    w.show();
+  });
+  rememberPlace(w, userData);
   // The app never opens other windows or navigates away from its own UI.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('closed', () => (win = null));
   if (devServerUrl) void win.loadURL(devServerUrl);
   else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'));
+}
+
+/** Saves the window's size and place (normal bounds, even while maximized) shortly after it moves, and on close. */
+function rememberPlace(w: BrowserWindow, dir: string): void {
+  let timer: NodeJS.Timeout | undefined;
+  const save = () => {
+    clearTimeout(timer);
+    if (w.isDestroyed() || w.isFullScreen()) return;
+    try {
+      saveWindowState(dir, { bounds: w.getNormalBounds(), maximized: w.isMaximized() });
+    } catch (err) {
+      console.error('Could not save the window state:', err);
+    }
+  };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 500);
+  };
+  w.on('move', later);
+  w.on('resize', later);
+  w.on('maximize', later);
+  w.on('unmaximize', later);
+  w.on('close', save);
 }
 
 /** IPC only from our own UI (the dev server or the bundled page), never from anything else that might be loaded. */

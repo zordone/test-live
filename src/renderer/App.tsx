@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { defaultPreset, newChannelId, type ChannelPreset } from '../shared/channel-preset.ts';
-import type { AddressMode } from '../shared/format.ts';
+import type { UrlChoice } from '../shared/format.ts';
 import type { AppSnapshot } from '../shared/ipc.ts';
 import { AppSettingsDialog, type SettingsView } from './components/AppSettingsDialog.tsx';
 import { ChannelDetail } from './components/ChannelDetail.tsx';
@@ -18,7 +18,7 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
-  const [urlMode, setUrlMode] = useState<AddressMode>('local');
+  const [urls, setUrls] = useState<UrlChoice>({ mode: 'local', https: false });
 
   const selected = snapshot.channels.find((c) => c.preset.id === selectedId) ?? snapshot.channels[0] ?? null;
   const newChannel = () => setSheet({ preset: defaultPreset(newChannelId(), ''), isNew: true });
@@ -26,6 +26,7 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
 
   return (
     <div className="app on-dark">
+      <div className="titlebar" />
       <Sidebar
         snapshot={snapshot}
         selectedId={selected?.preset.id ?? null}
@@ -45,8 +46,8 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
         <ChannelDetail
           channel={selected}
           snapshot={snapshot}
-          urlMode={urlMode}
-          onUrlMode={setUrlMode}
+          urls={urls}
+          onUrls={setUrls}
           onSettings={() => setSheet({ preset: selected.preset, isNew: false })}
           onShowQr={() => setQrOpen(true)}
         />
@@ -76,7 +77,15 @@ export function ControlRoom({ snapshot }: { snapshot: AppSnapshot }) {
       {settings && (
         <AppSettingsDialog snapshot={snapshot} view={settings} onView={setSettings} onClose={() => setSettings(null)} />
       )}
-      {qrOpen && selected && <QrDialog channel={selected} snapshot={snapshot} onClose={() => setQrOpen(false)} />}
+      {qrOpen && selected && (
+        <QrDialog
+          channel={selected}
+          snapshot={snapshot}
+          https={urls.https}
+          onHttps={(https) => setUrls({ ...urls, https })}
+          onClose={() => setQrOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -86,6 +95,7 @@ export function App() {
   if (!snapshot)
     return (
       <div className="app on-dark">
+        <div className="titlebar" />
         <aside className="sidebar" />
         <main className="detail">
           <div className="empty">Starting Test Live…</div>

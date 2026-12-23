@@ -108,26 +108,38 @@ export function timelineLog(events: readonly TimelineEventLike[], segmentDuratio
 
 export type AddressMode = 'local' | 'network';
 
+/** Which stream URLs the UI shows: the Stream URLs card and the QR dialog share it. */
+export interface UrlChoice {
+  mode: AddressMode;
+  /** Network URLs on HTTPS instead of plain HTTP. */
+  https: boolean;
+}
+
 /**
- * The base URL streams are offered under. This Mac: plain HTTP on localhost. Network: HTTPS on `<hostname>.local`
- * (or the given host), or plain HTTP when HTTPS isn't running or `scheme` asks for it.
+ * The base URL streams are offered under. This Mac: plain HTTP on localhost. Network: plain HTTP on the Mac's IP, which
+ * works on every device with no setup; HTTPS (same host, the certificate covers the IPs) when asked for and running,
+ * for pages served over HTTPS (they can't load plain HTTP streams).
  */
 export function baseUrl(
-  server: Pick<ServerView, 'ports' | 'hostname'>,
+  server: Pick<ServerView, 'ports' | 'hostname' | 'addresses'>,
   mode: AddressMode,
-  opts: { host?: string; scheme?: 'http' | 'https' } = {},
+  https = false,
 ): string {
   if (mode === 'local') return `http://localhost:${server.ports.http}`;
-  const host = opts.host ?? server.hostname;
-  const https = server.ports.https !== null && opts.scheme !== 'http';
-  return https ? `https://${host}:${server.ports.https}` : `http://${host}:${server.ports.http}`;
+  const host = deviceHost(server);
+  return https && server.ports.https !== null
+    ? `https://${host}:${server.ports.https}`
+    : `http://${host}:${server.ports.http}`;
 }
 
 export function streamUrls(base: string, channelId: string): { hls: string; dash: string } {
   return { hls: `${base}/ch/${channelId}/master.m3u8`, dash: `${base}/ch/${channelId}/manifest.mpd` };
 }
 
-/** The test page, opened on a channel and format. */
-export function testPageUrl(base: string, channelId: string, fmt: 'hls' | 'dash'): string {
-  return `${base}/player.html?ch=${encodeURIComponent(channelId)}&fmt=${fmt}`;
+/**
+ * The host other devices should use: the Mac's primary IPv4 address. Every device reaches it, while `.local` names
+ * need mDNS (often missing on Android). The `.local` name only when there is no IPv4 address.
+ */
+export function deviceHost(server: Pick<ServerView, 'addresses' | 'hostname'>): string {
+  return server.addresses[0] ?? server.hostname;
 }

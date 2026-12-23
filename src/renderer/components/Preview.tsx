@@ -89,7 +89,7 @@ export function Preview({ channel, snapshot, onStart, canStart }: PreviewProps) 
       {channel.run === 'off' && (
         <div className="veil veil-off tl-in">
           <span className="veil-off-text">This channel is off air</span>
-          <button className="btn primary pill-btn" onClick={onStart} disabled={!canStart}>
+          <button className="btn primary btn-lg btn-strong" onClick={onStart} disabled={!canStart}>
             <Play size={16} fill="currentColor" aria-hidden />
             Start stream
           </button>

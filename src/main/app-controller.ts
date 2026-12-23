@@ -183,13 +183,19 @@ export class AppController {
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
-  /** Adds or updates a channel. A running channel keeps its settings until it restarts ("Restart to apply"). */
+  /**
+   * Adds or updates a channel. A running channel keeps its stream settings until it restarts (the UI offers "Save and
+   * restart" for those), but takes a new name at once.
+   */
   async saveChannel(input: unknown, mode: SaveMode): Promise<Result> {
     const v = validatePreset(input);
     if (!v.ok) return { ok: false, error: v.errors.join('; ') };
     let e = this.entry(v.preset.id);
     if (e) e.preset = v.preset;
     else this.entries.push((e = { preset: v.preset, starting: false, error: null, history: [] }));
+    // The name isn't part of the stream: a running channel takes a new name at once (e.g. /channels.json).
+    const rt = this.runtime(e.preset.id);
+    if (rt) rt.preset.name = v.preset.name;
     this.changed();
     if (mode === 'save') return { ok: true };
     if (mode === 'restart') this.stopChannel(e.preset.id);

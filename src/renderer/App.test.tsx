@@ -92,28 +92,29 @@ describe('Control room', () => {
     expect(html).toContain('Go live again');
     expect(html).not.toContain('Start outage');
   });
-
-  it('says when saved settings wait for a restart', () => {
-    const running = defaultPreset('default', 'Default');
-    const saved = { ...running, segmentDuration: 2 as const };
-    const html = render([channel({ preset: saved, runningPreset: running, run: 'on', live: live() })]);
-    expect(html).toContain('Saved settings apply after a restart.');
-    expect(html).toContain('<dd>6<!-- --> s</dd>'); // the card shows what is streaming
-  });
 });
 
 describe('Channel settings', () => {
   const props = { onClose: () => {}, onSaved: () => {} };
-  it('offers "Save and start" for a new channel', () => {
+  it('saves a new channel', () => {
     const html = renderToString(<ChannelSheet initial={defaultPreset('x', '')} isNew running={false} {...props} />);
     expect(html).toContain('New channel');
-    expect(html).toContain('Save and start');
+    expect(enabled(html, 'Save')).toBe(false); // no name yet
     expect(html).not.toContain('Delete');
+    expect(html).not.toContain('Always included');
   });
-  it('locks a live channel: "Restart to apply"', () => {
-    const html = renderToString(<ChannelSheet initial={defaultPreset('x', 'X')} isNew={false} running {...props} />);
+  it('saves an off-air channel, with nothing to save until something changes', () => {
+    const html = renderToString(
+      <ChannelSheet initial={defaultPreset('x', 'X')} isNew={false} running={false} {...props} />,
+    );
     expect(html).toContain('Channel settings');
-    expect(html).toContain('Restart to apply');
-    expect(html).toContain('stream settings are locked');
+    expect(enabled(html, 'Save')).toBe(false);
+    expect(html).toContain('Delete');
+  });
+  it('shows the burned-in info and renditions as the same toggle chips', () => {
+    const html = renderToString(
+      <ChannelSheet initial={defaultPreset('x', 'X')} isNew={false} running={false} {...props} />,
+    );
+    expect(html.match(/class="chip"/g)).toHaveLength(4); // Advanced (renditions) is collapsed
   });
 });

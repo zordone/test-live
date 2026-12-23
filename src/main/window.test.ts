@@ -10,4 +10,11 @@ describe('mainWindowOptions', () => {
       preload: '/x/preload.cjs',
     });
   });
+
+  it('hides the title bar but keeps the traffic lights', () => {
+    expect(mainWindowOptions('/x/preload.cjs')).toMatchObject({
+      titleBarStyle: 'hidden',
+      trafficLightPosition: { x: 20 },
+    });
+  });
 });

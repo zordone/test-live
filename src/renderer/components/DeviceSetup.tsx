@@ -1,38 +1,15 @@
-import { useState } from 'react';
+import { deviceHost } from '../../shared/format.ts';
 import type { AppSnapshot } from '../../shared/ipc.ts';
 import { QrCode } from './QrCode.tsx';
 
-/** Host chips: `<hostname>.local` first, then each IP (Android often can't resolve `.local`). */
-export function HostChips({
-  hosts,
-  value,
-  onChange,
-}: {
-  hosts: string[];
-  value: string;
-  onChange: (h: string) => void;
-}) {
-  return (
-    <div className="chips" role="group" aria-label="Address">
-      {hosts.map((h) => (
-        <button key={h} className="chip chip-sm mono" aria-pressed={value === h} onClick={() => onChange(h)}>
-          {h}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
- * "Set up a device": a QR code to http://…/ca (plain HTTP: the device can't use HTTPS before it trusts the CA) and
- * the steps. The iOS steps are the ones verified in docs/spikes.md §1; Android's come from its documentation.
+ * "Set up a device": a QR code to http://<Mac IP>/ca (plain HTTP: the device can't use HTTPS before it trusts the CA;
+ * the IP, because every device resolves it) and the steps. The iOS steps are the ones verified in docs/spikes.md §1;
+ * Android's come from its documentation.
  */
 export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
   const { server, ca } = snapshot;
-  const hosts = [server.hostname, ...server.addresses].filter(Boolean);
-  const [picked, setPicked] = useState<string | null>(null);
-  const host = picked && hosts.includes(picked) ? picked : (hosts[0] ?? 'localhost');
-  const url = `http://${host}:${server.ports.http}/ca`;
+  const url = `http://${deviceHost(server)}:${server.ports.http}/ca`;
 
   if (!ca.name || server.ports.https === null)
     return (
@@ -49,7 +26,6 @@ export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
         <span className="qr-url mono">{url}</span>
       </div>
       <div className="qr-side">
-        <HostChips hosts={hosts} value={host} onChange={setPicked} />
         <div className="stack-2">
           <span className="section-title-bold">iPhone and iPad</span>
           <ol className="steps">
@@ -72,7 +48,7 @@ export function DeviceSetup({ snapshot }: { snapshot: AppSnapshot }) {
         <div className="stack-2">
           <span className="section-title-bold">Android</span>
           <ol className="steps">
-            <li>Open the address in Chrome (the IP address if the .local name doesn’t load).</li>
+            <li>Open the address in Chrome.</li>
             <li>
               Settings → Security → Encryption & credentials → <strong>Install a certificate</strong> → CA certificate,
               then pick the downloaded file.

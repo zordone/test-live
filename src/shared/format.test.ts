@@ -3,6 +3,7 @@ import { defaultPreset } from './channel-preset.ts';
 import {
   advancedSummary,
   baseUrl,
+  deviceHost,
   dvrLabel,
   hms,
   mmss,
@@ -10,7 +11,6 @@ import {
   presetSummary,
   renditionsLabel,
   streamUrls,
-  testPageUrl,
   timelineLog,
   windowLabel,
 } from './format.ts';
@@ -73,17 +73,17 @@ describe('UI text', () => {
   });
 
   it('builds stream URLs for this Mac and the network', () => {
-    const server = { ports: { http: 7357, https: 7358 }, hostname: 'mbp.local' };
+    const server = { ports: { http: 7357, https: 7358 }, hostname: 'mbp.local', addresses: ['192.168.1.5'] };
     expect(baseUrl(server, 'local')).toBe('http://localhost:7357');
-    expect(baseUrl(server, 'network')).toBe('https://mbp.local:7358');
-    expect(baseUrl(server, 'network', { host: '192.168.1.5', scheme: 'http' })).toBe('http://192.168.1.5:7357');
-    expect(baseUrl({ ...server, ports: { http: 7359, https: null } }, 'network')).toBe('http://mbp.local:7359');
+    expect(baseUrl(server, 'local', true)).toBe('http://localhost:7357');
+    expect(baseUrl(server, 'network')).toBe('http://192.168.1.5:7357');
+    expect(baseUrl(server, 'network', true)).toBe('https://192.168.1.5:7358');
+    expect(baseUrl({ ...server, ports: { http: 7359, https: null } }, 'network', true)).toBe('http://192.168.1.5:7359');
     expect(streamUrls('http://localhost:7357', 'default')).toEqual({
       hls: 'http://localhost:7357/ch/default/master.m3u8',
       dash: 'http://localhost:7357/ch/default/manifest.mpd',
     });
-    expect(testPageUrl('https://mbp.local:7358', 'k3f9', 'hls')).toBe(
-      'https://mbp.local:7358/player.html?ch=k3f9&fmt=hls',
-    );
+    expect(deviceHost(server)).toBe('192.168.1.5');
+    expect(deviceHost({ ...server, addresses: [] })).toBe('mbp.local');
   });
 });

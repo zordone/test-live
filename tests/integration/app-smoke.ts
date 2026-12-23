@@ -1,6 +1,7 @@
 // Smoke test of the Electron app with Playwright (PLAN M3): start Default → program change → outage on/off → end →
 // go live → add a channel with DVR on → start it. Along the way it checks that the preview plays (and plays again
-// after Go live), that it doesn't count as a player, and it saves screenshots of every screen for the design review.
+// after Go live), that it doesn't count as a player, "Save and restart" on a live channel, the network URLs, and that
+// a relaunch restores the window's place. It saves screenshots of every screen for the design review.
 //
 //   yarn test:smoke                     builds the app, then runs this
 //   node tests/integration/app-smoke.ts [--shots <dir>]   (default out/screenshots; needs `electron-vite build`)
@@ -146,14 +147,16 @@ async function run(app: ElectronApplication): Promise<void> {
   await previewPlays(page, 'the preview reloads and plays after Go live', 90_000);
   ok('the preview reloaded itself and plays');
 
-  // A new channel with DVR on, started from the sheet.
+  // A new channel with DVR on: saved, then started.
   await page.getByRole('button', { name: 'New channel' }).click();
   await page.getByLabel('Name').fill('DVR test');
   await page.getByRole('switch', { name: 'DVR' }).click();
   await page.getByRole('button', { name: /^Advanced/ }).click();
   await shot(page, '5-channel-settings');
-  await button('Save and start').click();
+  await button('Save').click();
   await until('DVR test is selected', async () => (await textOf(page.locator('h1'))) === 'DVR test');
+  await waitText('DVR test is saved, off air', badge, 'Off air');
+  await button('Start').click();
   await waitText('DVR test goes live', badge, 'Live', 30_000);
   const dvr = await textOf(page.locator('.facts dd').first());
   if (dvr !== 'On · 30 min window') throw new Error(`DVR card says "${dvr}"`);
@@ -161,22 +164,42 @@ async function run(app: ElectronApplication): Promise<void> {
   await previewPlays(page, 'the DVR channel preview plays');
   await shot(page, '6-control-room-dvr-channel');
 
-  // Edit while live: locked, "Restart to apply".
+  // Edit while live: a rename just saves; a stream setting needs "Save and restart".
   await button('Settings').click();
-  await button('Restart to apply').waitFor();
-  ok('settings of a live channel offer "Restart to apply"');
+  await page.getByLabel('Name').fill('DVR 30');
+  await button('Save').waitFor();
+  await page.getByRole('button', { name: 'Segment #' }).click();
   await shot(page, '7-channel-settings-live');
-  await page.keyboard.press('Escape');
+  await button('Save and restart').click();
+  await waitText('the new name shows', page.locator('h1'), 'DVR 30');
+  await waitText('DVR 30 is live again', badge, 'Live', 30_000);
+  await waitText('the restart is logged', log, /Channel started/);
+  ok('a live channel\'s settings: "Save and restart" restarts it with them');
+  await previewPlays(page, 'the preview plays after the restart');
 
   // URLs for the network and the QR code
+  const ipUrl = /^http:\/\/\d+\.\d+\.\d+\.\d+:\d+\/ch\/.+\/master\.m3u8$/;
   await button('Network').click();
-  await waitText('network URL', page.getByTestId('url-hls'), /^https:\/\/.+\.local:\d+\/ch\/.+\/master\.m3u8$/);
-  ok('Network URLs are HTTPS on <hostname>.local');
+  await waitText('network URL', page.getByTestId('url-hls'), ipUrl);
+  ok("Network URLs: plain HTTP on the Mac's IP");
+  const lanHls = await textOf(page.getByTestId('url-hls'));
+  const res = await fetch(lanHls);
+  if (!res.ok || !(await res.text()).startsWith('#EXTM3U')) throw new Error(`${lanHls}: HTTP ${res.status}`);
+  ok('the network URL serves the playlist');
   await button('QR code').click();
-  await page.getByRole('img', { name: /^QR code: https:/ }).waitFor();
-  ok('QR code for the network URL');
+  await page
+    .getByRole('img', { name: /^QR code: http:\/\/\d/ })
+    .first()
+    .waitFor();
   await shot(page, '8-qr-code');
+  await page.getByRole('dialog').getByRole('switch', { name: 'Use HTTPS' }).click();
+  await page
+    .getByRole('img', { name: /^QR code: https:\/\/\d/ })
+    .first()
+    .waitFor();
+  ok('QR codes for the network URLs, HTTPS on request');
   await page.keyboard.press('Escape');
+  await waitText('the card follows the HTTPS choice', page.getByTestId('url-hls'), /^https:\/\//);
 
   // App settings and device setup
   await page.getByRole('button', { name: 'App settings' }).click();
@@ -195,15 +218,49 @@ async function run(app: ElectronApplication): Promise<void> {
   ok('Stop → Off air');
 }
 
-const app = await electron.launch({
-  executablePath: electronBin,
-  args: [root],
-  env: { ...process.env, TEST_LIVE_USER_DATA: userData, ELECTRON_RENDERER_URL: '' },
-});
+const PLACE = { x: 140, y: 90, width: 1100, height: 760 };
+
+/** Moves the window somewhere new; the app saves its place shortly after. */
+async function moveWindow(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, b) => BrowserWindow.getAllWindows()[0]?.setBounds(b), PLACE);
+  const file = path.join(userData, 'window-state.json');
+  await until(
+    'the window state is saved',
+    () => Promise.resolve(fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(`"width": ${PLACE.width}`)),
+    5_000,
+  );
+}
+
+/** After a relaunch the window is where it was. */
+async function checkPlace(app: ElectronApplication): Promise<void> {
+  await app.firstWindow();
+  const b = await until('the window shows', () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      return w?.isVisible() ? w.getBounds() : null;
+    }),
+  );
+  if (JSON.stringify(b) !== JSON.stringify(PLACE))
+    throw new Error(`window at ${JSON.stringify(b)}, expected ${JSON.stringify(PLACE)}`);
+  ok("a relaunch restores the window's size and place");
+}
+
+const launch = () =>
+  electron.launch({
+    executablePath: electronBin,
+    args: [root],
+    env: { ...process.env, TEST_LIVE_USER_DATA: userData, ELECTRON_RENDERER_URL: '' },
+  });
+
+let app = await launch();
 let failed = false;
 try {
   console.log('Test Live smoke test');
   await run(app);
+  await moveWindow(app);
+  await app.close();
+  app = await launch();
+  await checkPlace(app);
 } catch (e) {
   failed = true;
   console.error(`  ✗ ${(e as Error).message}`);
